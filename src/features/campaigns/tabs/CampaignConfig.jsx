@@ -28,6 +28,7 @@ export default function CampaignConfig({
   onSaveFull,
   isNew,
 }) {
+  // Campos de captura temporal; cada alta los incorpora al formulario vía liveUpdate.
   const [newAssetLabel, setNewAssetLabel] = useState("");
   const [newAssetUrl, setNewAssetUrl] = useState("");
   const [newBudgetItem, setNewBudgetItem] = useState("");
@@ -35,6 +36,7 @@ export default function CampaignConfig({
   const [newKpiName, setNewKpiName] = useState("");
   const [newKpiTarget, setNewKpiTarget] = useState("");
 
+  // Agrega un recurso enlazado y limpia sus campos temporales tras persistirlo.
   const addAsset = () => {
     if (isReadOnly || !newAssetLabel || !newAssetUrl) return;
     const asset = { id: Date.now(), label: newAssetLabel, url: newAssetUrl };
@@ -42,6 +44,7 @@ export default function CampaignConfig({
     setNewAssetLabel("");
     setNewAssetUrl("");
   };
+  // Convierte el monto capturado a número para poder sumar el presupuesto.
   const addBudgetItem = () => {
     if (isReadOnly || !newBudgetItem || !newBudgetAmount) return;
     const item = {
@@ -53,6 +56,7 @@ export default function CampaignConfig({
     setNewBudgetItem("");
     setNewBudgetAmount("");
   };
+  // Crea un indicador con valor actual inicial en cero y la meta ingresada.
   const addKpi = () => {
     if (isReadOnly || !newKpiName.trim()) return;
     const kpi = {
@@ -66,6 +70,7 @@ export default function CampaignConfig({
     setNewKpiTarget("");
   };
 
+  // La pestaña reúne metadatos, recursos, presupuesto y KPIs de seguimiento.
   return (
     <div className="space-y-8 max-w-2xl mx-auto">
       <div className="space-y-3">
@@ -81,6 +86,7 @@ export default function CampaignConfig({
         />
       </div>
 
+      {/* Enlaces de referencia asociados a la campaña. */}
       <div className="space-y-3">
         <label className="text-[10px] font-black text-gray-400 uppercase flex items-center gap-2 tracking-widest">
           <LinkIcon size={14} /> Centro de Recursos
@@ -142,6 +148,7 @@ export default function CampaignConfig({
         )}
       </div>
 
+      {/* Imagen que se usa como portada en las tarjetas y vistas de la campaña. */}
       <div className="space-y-3">
         <label className="text-[10px] font-black text-gray-400 uppercase flex items-center gap-2 tracking-widest">
           <ImageIcon size={14} /> Imagen de Portada (URL)
@@ -156,6 +163,7 @@ export default function CampaignConfig({
         />
       </div>
 
+      {/* Partidas de gasto editables; el total se calcula desde la lista visible. */}
       <div className="border border-gray-200 rounded-3xl p-6 md:p-8">
         <div className="flex justify-between items-center mb-6">
           <h3 className="text-lg font-black text-gray-900 uppercase flex items-center gap-2">
@@ -226,6 +234,7 @@ export default function CampaignConfig({
         )}
       </div>
 
+      {/* KPIs muestran valor actual contra meta y su progreso relativo. */}
       <div className="border border-gray-200 rounded-3xl p-6 md:p-8 bg-white">
         <div className="flex justify-between items-center mb-6">
           <h3 className="text-lg font-black text-gray-900 uppercase flex items-center gap-2">
@@ -314,6 +323,7 @@ export default function CampaignConfig({
         </div>
       </div>
 
+      {/* La campaña nueva requiere confirmación explícita; las existentes usan liveUpdate. */}
       {isNew && !isReadOnly && (
         <div className="pt-8 border-t border-gray-100 flex justify-end">
           <button

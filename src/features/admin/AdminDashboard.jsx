@@ -30,18 +30,6 @@ import ExecutionTab from "../../components/tabs/ExecutionTab";
 import ReportTab from "../../components/tabs/ReportTab";
 import DailyPlanningModal from "../../components/modals/DailyPlanningModal";
 
-/**
- * COMPONENTE: AdminDashboard (Mi Administración)
- * -------------------------------------------
- * Este es un sistema de gestión personal y de productividad para el equipo administrativo.
- * Funciona bajo un esquema de "Foco Mensual", permitiendo planificar, ejecutar y reportar
- * actividades vinculadas a una clave de mes (monthKey).
- * 
- * ESTRUCTURA DE DATOS:
- * - Tareas (personal_tasks): Incluye tareas del mes y tareas arrastradas del pasado (Backlog).
- * - Notas Diarias (personal_daily_logs_data): Registro cronológico de actividades.
- * - Reflexiones (personal_reflections): Resumen de logros y aprendizajes del mes.
- * */
 export default function AdminDashboard() {
   // --- ESTADOS DE CONTROL TEMPORAL ---
   const [currentDate, setCurrentDate] = useState(new Date());
@@ -209,6 +197,7 @@ export default function AdminDashboard() {
     setCurrentDate(n);
   };
 
+  // Cuenta pendientes arrastradas para destacarlas en el encabezado del mes.
   const backlogCount = tasks.filter((t) => t.is_backlog).length;
 
   // Lógica para badge de "Pasado" (Solo visual, para PlanningTab)
@@ -225,7 +214,7 @@ export default function AdminDashboard() {
 
   return (
     <div className="flex-1 flex flex-col bg-gray-50/30 overflow-hidden font-sans min-h-0">
-      {/* HEADER */}
+      {/* Navegación de mes, acceso al plan diario y selector de Plan/Ejecución/Cierre. */}
       <div className="px-4 md:px-8 py-4 md:py-6 flex flex-col md:flex-row justify-between items-start md:items-end bg-white/80 backdrop-blur-sm border-b border-gray-100 shrink-0 gap-4">
         <div>
           <h1 className="text-2xl md:text-4xl font-black text-gray-900 uppercase tracking-tighter leading-none flex items-center gap-3">
@@ -290,6 +279,7 @@ export default function AdminDashboard() {
         </div>
       </div>
 
+      {/* Renderiza la pestaña activa y pasa a cada vista el estado y la recarga común. */}
       <div className="flex-1 overflow-y-auto p-4 md:p-8 custom-scrollbar">
         <div className="max-w-7xl mx-auto">
           {activeTab === "plan" && (

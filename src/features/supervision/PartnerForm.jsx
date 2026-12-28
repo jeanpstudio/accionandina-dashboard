@@ -10,11 +10,13 @@ import { supabase } from "../../app/supabase";
 import { Save, ArrowLeft, Building2, Globe2, Mail, Image } from "lucide-react";
 
 export default function PartnerForm() {
+  // El ID de ruta distingue una actualización de la creación de un nuevo socio.
   const navigate = useNavigate();
   const { partnerId } = useParams(); // Para saber si editamos
   const [loading, setLoading] = useState(false);
   const isEditing = Boolean(partnerId);
 
+  // Datos de identidad y contacto que se guardan juntos en la tabla `partners`.
   const [formData, setFormData] = useState({
     name: "",
     country: "Perú",
@@ -22,7 +24,7 @@ export default function PartnerForm() {
     logo_url: "",
   });
 
-  // CARGAR DATOS SI ESTAMOS EDITANDO
+  // Precarga el registro existente para reutilizar los mismos campos en modo edición.
   useEffect(() => {
     if (isEditing) {
       const fetchPartner = async () => {
@@ -49,6 +51,7 @@ export default function PartnerForm() {
     e.preventDefault();
     setLoading(true);
 
+    // La ruta determina UPDATE frente a INSERT; una nueva organización queda activa.
     let error;
     if (isEditing) {
       const { error: updateError } = await supabase
@@ -71,6 +74,7 @@ export default function PartnerForm() {
     setLoading(false);
   };
 
+  // La vista combina datos de organización, contacto y URL del logo con vista previa.
   return (
     <div className="w-full max-w-3xl mx-auto p-4 md:p-8 bg-gray-50/20 flex-1 min-h-0 font-sans">
       <div className="flex justify-between items-center mb-10">

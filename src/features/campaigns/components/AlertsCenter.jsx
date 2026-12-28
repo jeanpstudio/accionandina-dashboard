@@ -26,7 +26,7 @@ export default function AlertsCenter({ campaigns, partners }) {
   const [showWelcomeModal, setShowWelcomeModal] = useState(false);
   const [alerts, setAlerts] = useState({ critical: [], warning: [], info: [] });
 
-  // Posición del botón para alinear el menú (opcional, por ahora usaremos fixed simple)
+  // Referencia al botón para distinguir clics dentro del control del resto de la página.
   const buttonRef = useRef(null);
 
   useEffect(() => {
@@ -35,11 +35,11 @@ export default function AlertsCenter({ campaigns, partners }) {
     }
   }, [campaigns, partners]);
 
-  // Cierra el menú al hacer click fuera
+  // El menú usa Portal, por eso también se comprueba su nodo separado del botón.
   useEffect(() => {
     function handleClickOutside(event) {
       if (buttonRef.current && !buttonRef.current.contains(event.target)) {
-        // Un pequeño hack: verificamos que el click no sea dentro del portal del menú
+        // Evita cerrar el menú si el clic ocurrió dentro del contenido portaleado.
         const dropdown = document.getElementById("alerts-dropdown-portal");
         if (dropdown && !dropdown.contains(event.target)) {
           setIsOpen(false);
@@ -51,6 +51,7 @@ export default function AlertsCenter({ campaigns, partners }) {
   }, []);
 
   const generateAlerts = () => {
+    // Normaliza el día a medianoche para comparar vencimientos sin la hora actual.
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     const tomorrow = new Date(today);
@@ -62,7 +63,7 @@ export default function AlertsCenter({ campaigns, partners }) {
       const tasks = camp.tasks || [];
       const campPartners = camp.partner_ids || [];
 
-      // 1. SOCIOS INACTIVOS
+      // Socios asignados a la campaña pero ausentes de todas las tareas.
       const activePartnerIds = new Set();
       tasks.forEach((t) =>
         (t.assigned_to || []).forEach((pid) => activePartnerIds.add(pid)),
@@ -80,7 +81,7 @@ export default function AlertsCenter({ campaigns, partners }) {
         }
       });
 
-      // 2. TAREAS
+      // Clasifica tareas pendientes por material faltante y fecha de vencimiento.
       tasks.forEach((task) => {
         if (task.done) return;
         const taskDate = task.date ? new Date(task.date + "T00:00:00") : null;
@@ -88,7 +89,7 @@ export default function AlertsCenter({ campaigns, partners }) {
         const partnerName = (id) =>
           partners.find((p) => p.id === id)?.name || "Socio";
 
-        // Material Faltante
+        // Una tarea de gestión requiere que cada socio asignado marque su entrega.
         if (task.task_type === "MANAGEMENT" && taskDate <= today) {
           (task.assigned_to || []).forEach((pid) => {
             const tracking = task.delivery_tracking?.[pid];
@@ -105,7 +106,7 @@ export default function AlertsCenter({ campaigns, partners }) {
           });
         }
 
-        // Vencimientos
+        // Vencida, vence hoy o vence mañana reciben niveles de alerta distintos.
         if (taskDate < today) {
           newAlerts.critical.push({
             id: `overdue-${task.id}`,
@@ -139,7 +140,7 @@ export default function AlertsCenter({ campaigns, partners }) {
 
     setAlerts(newAlerts);
 
-    // AUTO-OPEN solo si hay críticas y es la primera vez
+    // Cuando hay alertas críticas, el aviso destacado se abre después de una pausa.
     if (newAlerts.critical.length > 0) {
       setTimeout(() => setShowWelcomeModal(true), 1000);
     }
@@ -148,6 +149,7 @@ export default function AlertsCenter({ campaigns, partners }) {
   const totalAlerts =
     alerts.critical.length + alerts.warning.length + alerts.info.length;
 
+  // Tarjeta reutilizable; la categoría define color y el tipo define el icono.
   const AlertCard = ({ alert, variant }) => {
     const colors = {
       critical: "bg-red-50 border-red-100 text-red-600",
@@ -197,7 +199,7 @@ export default function AlertsCenter({ campaigns, partners }) {
 
   return (
     <>
-      {/* 1. BOTÓN CAMPANA (SE QUEDA EN EL HEADER) */}
+      {/* El contador suma las tres categorías; el botón abre/cierra el portal. */}
       <div className="relative" ref={buttonRef}>
         <button
           onClick={() => setIsOpen(!isOpen)}
@@ -212,7 +214,7 @@ export default function AlertsCenter({ campaigns, partners }) {
         </button>
       </div>
 
-      {/* 2. MENÚ DESPLEGABLE (PORTAL: SE RENDERIZA FUERA DEL HEADER) */}
+      {/* Portal del menú para evitar recortes por overflow del encabezado. */}
       {isOpen &&
         createPortal(
           <div
@@ -265,7 +267,7 @@ export default function AlertsCenter({ campaigns, partners }) {
           document.body, // <--- ESTO LO ENVÍA AL BODY
         )}
 
-      {/* 3. MODAL DE BIENVENIDA (PORTAL: SE RENDERIZA FUERA DE TODO) */}
+      {/* Modal destacado que resume la cantidad de alertas críticas detectadas. */}
       {showWelcomeModal &&
         createPortal(
           <div className="fixed inset-0 bg-gray-900/80 backdrop-blur-sm z-[9999] flex items-center justify-center p-4 animate-in fade-in duration-300">

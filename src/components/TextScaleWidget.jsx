@@ -2,13 +2,14 @@ import { useState, useRef, useEffect } from "react";
 import { useLayout } from "../context/LayoutContext";
 import { ZoomIn, ZoomOut, RotateCcw, Type } from "lucide-react";
 
+// Controles compactos del zoom; el contexto central aplica y persiste el porcentaje.
 export default function TextScaleWidget({ compact = false }) {
   const { textScale, zoomIn, zoomOut, resetZoom, setTextScale, SCALE_STEPS } =
     useLayout();
   const [showMenu, setShowMenu] = useState(false);
   const menuRef = useRef(null);
 
-  // Cerrar el popover al hacer clic fuera
+  // Cierra las opciones al hacer clic fuera del widget y retira el listener al cerrar.
   useEffect(() => {
     const handleClickOutside = (e) => {
       if (menuRef.current && !menuRef.current.contains(e.target)) {
@@ -23,12 +24,14 @@ export default function TextScaleWidget({ compact = false }) {
     };
   }, [showMenu]);
 
+  // Este estado cambia la apariencia del control y decide si ofrece restablecer.
   const isDefault = textScale === 100;
 
+  // El control combina ajustes rápidos con una lista de porcentajes predefinidos.
   return (
     <div className="relative inline-flex items-center" ref={menuRef}>
       <div className="flex items-center bg-white/90 backdrop-blur-xs border border-gray-200/80 rounded-xl p-0.5 shadow-xs transition-all hover:border-brand/40">
-        {/* BOTÓN: REDUCIR TEXTO */}
+        {/* Decremento rápido; se desactiva al alcanzar el mínimo que presenta el control. */}
         <button
           type="button"
           onClick={zoomOut}
@@ -40,7 +43,7 @@ export default function TextScaleWidget({ compact = false }) {
           <span className="text-xs font-black tracking-tighter">A-</span>
         </button>
 
-        {/* PILL CENTRAL: INDICADOR DE ESCALA Y APERTURA DE PRESETS */}
+        {/* Muestra el porcentaje aplicado y abre las opciones de escala disponibles. */}
         <button
           type="button"
           onClick={() => setShowMenu((prev) => !prev)}
@@ -56,7 +59,7 @@ export default function TextScaleWidget({ compact = false }) {
           <span>{textScale}%</span>
         </button>
 
-        {/* BOTÓN: AUMENTAR TEXTO */}
+        {/* Incremento rápido; el límite coincide con el máximo del control. */}
         <button
           type="button"
           onClick={zoomIn}
@@ -69,7 +72,7 @@ export default function TextScaleWidget({ compact = false }) {
         </button>
       </div>
 
-      {/* DROPDOWN FLOTANTE DE PRESETS */}
+      {/* Menú de presets; cada opción actualiza el contexto y cierra el popover. */}
       {showMenu && (
         <div className="absolute right-0 top-full mt-2 w-48 bg-white rounded-2xl shadow-xl border border-gray-100 p-2 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
           <div className="px-3 py-1.5 border-b border-gray-100 flex items-center justify-between mb-1">
@@ -91,6 +94,7 @@ export default function TextScaleWidget({ compact = false }) {
             )}
           </div>
 
+          {/* Los pasos se definen en LayoutContext para compartir límites y valores. */}
           <div className="grid grid-cols-3 gap-1 p-1">
             {SCALE_STEPS.map((step) => {
               const active = textScale === step;

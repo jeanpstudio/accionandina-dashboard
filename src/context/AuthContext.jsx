@@ -10,65 +10,65 @@
  * 3. ABSTRACCIÓN: Expone el hook 'useAuth' para simplificar el acceso 
  *    al objeto 'user' y métodos de salida.
  */
-// Importamos las herramientas de React
+// React aporta el contexto compartido y el estado/efecto para observar la sesión.
 import { createContext, useContext, useEffect, useState } from "react";
-// Importamos nuestra conexión a Supabase
+// Cliente único usado para recuperar, observar y cerrar la sesión de Supabase.
 import { supabase } from "../app/supabase";
 
-// 1. Creamos el "Contexto" (La variable global que guardará al usuario)
+// Contexto interno al proveedor; las pantallas lo consumen mediante useAuth().
 const AuthContext = createContext();
 
-// 2. Creamos el "Proveedor" (El componente que envuelve a toda la app)
+// Envuelve la app y mantiene sincronizado al usuario autenticado.
 export const AuthProvider = ({ children }) => {
-  // Estado para guardar al usuario (null = nadie logueado)
+  // `null` representa una sesión anónima; el objeto viene de Supabase Auth.
   const [user, setUser] = useState(null);
-  // Estado para saber si estamos cargando la sesión (para no mostrar nada mientras verificamos)
+  // Evita decidir qué interfaz mostrar antes de restaurar la sesión persistida.
   const [loading, setLoading] = useState(true);
 
-  // useEffect se ejecuta al iniciar la app para preguntar: "¿Hay alguien logueado?"
+  // La consulta inicial restaura una sesión tras recargar; la suscripción
+  // mantiene el estado al día durante los inicios y cierres posteriores.
   useEffect(() => {
-    // A. Preguntamos a Supabase si hay una sesión activa guardada en el navegador
+    // A. Recupera la sesión persistida en el navegador.
     const checkSession = async () => {
       const {
         data: { session },
       } = await supabase.auth.getSession();
-      // Si hay sesión, guardamos el usuario en el estado
+      // Si no hay sesión, `user` vuelve a null y la app muestra el acceso.
       setUser(session?.user ?? null);
-      setLoading(false); // Terminamos de cargar
+      setLoading(false);
     };
 
     checkSession();
 
-    // B. ESCUCHADOR DE CAMBIOS (Listener)
-    // Esto detecta automáticamente si inicias sesión o cierras sesión
+    // B. Escucha cambios posteriores y refleja el usuario en el estado global.
     const { data: listener } = supabase.auth.onAuthStateChange(
       (event, session) => {
-        console.log("Evento de Auth:", event); // Para ver en consola qué pasa
-        setUser(session?.user ?? null); // Actualizamos el usuario
+        console.log("Evento de Auth:", event); // Facilita depurar transiciones de sesión.
+        setUser(session?.user ?? null);
         setLoading(false);
       }
     );
 
-    // Limpieza: Cuando cerramos la app, quitamos el escuchador
+    // Retira el listener al desmontar el proveedor para evitar suscripciones duplicadas.
     return () => {
       listener.subscription.unsubscribe();
     };
   }, []);
 
-  // 3. Función para Cerrar Sesión (Logout)
+  // Solicita el cierre en Supabase; el listener actualizará `user` al recibirlo.
   const signOut = async () => {
     await supabase.auth.signOut();
   };
 
-  // 4. Qué datos compartimos con toda la app
+  // API pública que los consumidores pueden leer desde el contexto.
   const value = {
-    user, // El objeto usuario (email, id, etc.)
-    signOut, // La función para salir
-    loading, // Para saber si seguimos verificando
+    user,
+    signOut,
+    loading,
   };
 
-  // Si está cargando la sesión inicial, mostramos un spinner o nada (para evitar parpadeos)
-  // De lo contrario, mostramos la app normal (children)
+  // Mantiene fuera del árbol visible las pantallas privadas mientras se resuelve
+  // la sesión inicial, evitando un parpadeo de contenido no autenticado.
   return (
     <AuthContext.Provider value={value}>
       {!loading && children}
@@ -76,8 +76,7 @@ export const AuthProvider = ({ children }) => {
   );
 };
 
-// 5. Un Hook personalizado para usar este contexto fácil en otros archivos
-// En vez de importar useContext y AuthContext cada vez, solo llamamos a useAuth()
+// Hook de conveniencia para que los componentes lean la API de AuthContext.
 export const useAuth = () => {
   return useContext(AuthContext);
 };

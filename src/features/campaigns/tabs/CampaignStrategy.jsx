@@ -13,10 +13,11 @@ import { Target, MessageSquare, Plus, X, Quote } from "lucide-react";
 import RichEditor from "../../../components/RichEditor";
 
 export default function CampaignStrategy({ formData, liveUpdate, isReadOnly }) {
-  // Estados locales para los inputs
+  // Borradores temporales de objetivos y mensajes antes de agregarlos al modelo.
   const [newSpecificObj, setNewSpecificObj] = useState("");
   const [newKeyMsg, setNewKeyMsg] = useState("");
 
+  // Añade un elemento con ID estable a una de las listas JSON del formulario.
   const addListItem = (field, text, setText) => {
     if (isReadOnly || !text.trim()) return;
     const currentList = Array.isArray(formData[field]) ? formData[field] : [];
@@ -24,6 +25,7 @@ export default function CampaignStrategy({ formData, liveUpdate, isReadOnly }) {
     setText("");
   };
 
+  // Elimina un elemento de la lista indicada sin afectar las otras propiedades.
   const removeListItem = (field, id) => {
     if (isReadOnly) return;
     const currentList = Array.isArray(formData[field]) ? formData[field] : [];
@@ -33,11 +35,12 @@ export default function CampaignStrategy({ formData, liveUpdate, isReadOnly }) {
     );
   };
 
+  // Normaliza listas vacías o mal formadas para que los bloques JSX puedan iterarlas.
   const getList = (key) => (Array.isArray(formData[key]) ? formData[key] : []);
 
   return (
     <div className="space-y-12 animate-in fade-in slide-in-from-bottom-2">
-      {/* 1. OBJETIVOS ESTRATÉGICOS */}
+      {/* Narrativa, objetivo rector y objetivos específicos que guían la campaña. */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
         {/* Storytelling */}
         <div className="space-y-3">
@@ -145,7 +148,7 @@ export default function CampaignStrategy({ formData, liveUpdate, isReadOnly }) {
 
       <hr className="border-gray-100" />
 
-      {/* 2. AUDIENCIA Y MENSAJES */}
+      {/* Segmentación de audiencia y mensajes clave que deben repetirse en las piezas. */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
         {/* Público Objetivo */}
         <div className="space-y-3">

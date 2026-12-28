@@ -50,6 +50,7 @@ import { getProjectConfigForSeason } from "../../lib/projectConfig";
 
 const normalize = (str) => (str ? str.toString().toLowerCase().trim() : "");
 
+// Opciones visuales y valores portables para la tabla HTML y el Excel.
 const QUALITY_OPTIONS = [
   { label: "Óptima", color: "bg-emerald-100 text-emerald-800 border-emerald-300", hexBg: "#dcfce7", hexText: "#15803d" },
   { label: "Buena", color: "bg-blue-100 text-blue-800 border-blue-300", hexBg: "#dbeafe", hexText: "#1d4ed8" },
@@ -89,14 +90,15 @@ export default function DeliveredVideosReportModal({
   // { [`${projectId}_v${vIdx}`]: { subido: 'si'|'no'|'pendiente', calidad: 'Óptima'|..., duracion: '1-3 min'|..., obs: '...' } }
   const [evaluationsMap, setEvaluationsMap] = useState({});
 
-  // Inicializar temporada
+  // Mantiene el selector alineado con la temporada activa de Supervisión.
   useEffect(() => {
     if (initialSeason) {
       setSelectedSeason(initialSeason);
     }
   }, [initialSeason]);
 
-  // Cargar evaluaciones persistidas desde localStorage
+  // Restaura evaluaciones manuales por temporada; el estado automático se deriva
+  // de los reportes cuando todavía no existe una evaluación local.
   useEffect(() => {
     if (!selectedSeason) return;
     try {
@@ -111,7 +113,7 @@ export default function DeliveredVideosReportModal({
     }
   }, [selectedSeason]);
 
-  // Obtener todos los IDs de proyectos disponibles
+  // Aplana los proyectos de los socios para que selección y filtros trabajen por ID.
   const allProjectIds = useMemo(() => {
     const ids = [];
     partners.forEach((p) => {
@@ -120,14 +122,14 @@ export default function DeliveredVideosReportModal({
     return ids;
   }, [partners]);
 
-  // Seleccionar todos los proyectos por defecto al cargar socios
+  // La vista inicia con todos los proyectos incluidos en el reporte consolidado.
   useEffect(() => {
     if (allProjectIds.length > 0) {
       setSelectedProjectIds(new Set(allProjectIds));
     }
   }, [allProjectIds]);
 
-  // Actualizar una evaluación individual de video
+  // Actualiza el dato editado sin reemplazar los otros campos y guarda el mapa local.
   const handleEvaluationChange = (projectId, videoIndex, field, value) => {
     const key = `${projectId}_v${videoIndex}`;
     const currentEval = evaluationsMap[key] || {};
@@ -165,12 +167,13 @@ export default function DeliveredVideosReportModal({
 
   if (!isOpen) return null;
 
-  // Determinar los 3 meses de entrega de video para la temporada
+  // Usa hasta tres meses configurados; si faltan, aplica los cortes tradicionales.
   const videoMonthsList = seasonVideoMonths && seasonVideoMonths.length >= 3 
     ? seasonVideoMonths.slice(0, 3) 
     : ["Junio", "Octubre", "Marzo"];
 
-  // --- CÁLCULO Y PROCESAMIENTO DE DATOS ---
+  // Deriva una fila por proyecto para la temporada, combinando reportes, evaluación
+  // manual y valores predeterminados que se muestran en los tres cortes.
   const processedData = [];
 
   partners.forEach((partner) => {
@@ -206,6 +209,7 @@ export default function DeliveredVideosReportModal({
         (max, r) => (Array.isArray(r.videos) ? Math.max(max, r.videos.length) : max),
         0
       );
+      // Algunos reportes repiten la lista acumulada; el máximo evita contarla dos veces.
       const totalVideosDelivered = Math.max(uniqueVideos.length, maxVideosInAnyReport);
 
       // Evaluación para cada uno de los 3 videos de temporada
@@ -273,7 +277,7 @@ export default function DeliveredVideosReportModal({
     });
   });
 
-  // Filtrar por término de búsqueda
+  // El buscador limita lo visible, pero la casilla de cada fila decide qué se exporta.
   const filteredData = processedData.filter((item) => {
     if (!searchTerm.trim()) return true;
     const term = normalize(searchTerm);

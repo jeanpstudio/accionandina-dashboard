@@ -37,6 +37,7 @@ export default function ExecutionTab({
   currentDate,
   onUpdate,
 }) {
+  // Inicio del bloque horizontal de días; el dashboard lo reinicia al cambiar de mes.
   const [columnStartDate, setColumnStartDate] = useState(new Date());
 
   const toYmd = (d) =>
@@ -81,6 +82,7 @@ export default function ExecutionTab({
   };
 
   // Navegación
+  // Desplaza la ventana de cuatro días sin afectar el mes elegido en el dashboard.
   const changeColumnDays = (days) => {
     const n = new Date(columnStartDate);
     n.setDate(n.getDate() + days);
@@ -136,6 +138,7 @@ export default function ExecutionTab({
     onUpdate();
   };
 
+  // Mantiene el código visual de prioridades consistente en las tarjetas diarias.
   const getPriorityColor = (p) =>
     p === 1
       ? "border-red-100 text-red-500"
@@ -144,6 +147,7 @@ export default function ExecutionTab({
         : "border-blue-100 text-blue-500";
 
   // --- ABRIR MODAL TAREA ---
+  // Abre el detalle para crear una tarea del día o cargar una existente.
   const openTaskModal = (day, taskId = null) => {
     setSelectedDay(day);
     if (taskId) handleSelectTaskInModal(taskId);
@@ -152,6 +156,7 @@ export default function ExecutionTab({
   };
 
   // --- ABRIR MODAL NOTA ---
+  // Carga la bitácora correspondiente al día y deja listo el formulario de notas/enlaces.
   const openNoteModal = async (day) => {
     setSelectedDay(day);
     const offset = day.getTimezoneOffset();
@@ -167,6 +172,7 @@ export default function ExecutionTab({
     setIsNoteModalOpen(true);
   };
 
+  // Inicializa fechas y controles del modal con valores guardados o el día seleccionado.
   const handleSelectTaskInModal = (taskId) => {
     const task = tasks.find((t) => t.id === taskId);
     if (!task) return setSelectedTaskForDay(null);
@@ -187,6 +193,7 @@ export default function ExecutionTab({
     });
   };
 
+  // Persiste calendario, avance, subtareas y enlace de la tarea abierta.
   const handleSaveScheduleAndProgress = async () => {
     if (!selectedTaskForDay) return;
     const finalStatus =
@@ -208,6 +215,7 @@ export default function ExecutionTab({
     setIsTaskModalOpen(false);
   };
 
+  // Inserta o actualiza una bitácora diaria, según exista ya un registro para la fecha.
   const handleSaveDayData = async () => {
     if (!selectedDay) return;
     const offset = selectedDay.getTimezoneOffset();
@@ -233,7 +241,7 @@ export default function ExecutionTab({
     setIsNoteModalOpen(false);
   };
 
-  // Subtareas
+  // Las subtareas determinan el porcentaje de avance y el estado de la tarea.
   const updateProgress = (currentSubtasks) => {
     if (currentSubtasks.length === 0) return;
     const completedCount = currentSubtasks.filter((t) => t.completed).length;
@@ -283,7 +291,7 @@ export default function ExecutionTab({
     updateProgress(newSubtasks);
   };
 
-  // URLs
+  // Enlaces adjuntos a la nota diaria; se editan localmente hasta guardar la bitácora.
   const addDayUrl = () => {
     if (newUrl.url) {
       setDayData({

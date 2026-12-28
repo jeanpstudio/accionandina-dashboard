@@ -93,6 +93,7 @@ export default function PlanningTab({
   };
 
   // --- SUBTAREAS EN MODAL EDICIÓN ---
+  // Añade una subtarea al borrador del modal y recalcula su porcentaje de avance.
   const handleModalAddSubtask = () => {
     if (!newSubtaskText.trim()) return;
     const currentSubtasks = editingTask.subtasks || [];
@@ -115,6 +116,7 @@ export default function PlanningTab({
     setNewSubtaskText("");
   };
 
+  // Completa o reabre una subtarea y registra/limpia su fecha de cierre.
   const handleModalToggleSubtask = (subId) => {
     const today = new Date().toISOString().split("T")[0];
     const updatedSubtasks = (editingTask.subtasks || []).map((t) => {
@@ -142,6 +144,7 @@ export default function PlanningTab({
     });
   };
 
+  // Elimina una subtarea del borrador y vuelve a calcular el progreso si quedan pasos.
   const handleModalDeleteSubtask = (subId) => {
     const updatedSubtasks = (editingTask.subtasks || []).filter((t) => t.id !== subId);
     
@@ -195,6 +198,7 @@ export default function PlanningTab({
   }, [taskSearch, monthKey]);
 
   // --- HELPER SEMANA Y PARSER DE TAREAS ---
+  // Ubica las tareas nuevas por defecto en la semana actual del mes vigente.
   const getCurrentWeekNumber = () => {
     const now = new Date();
     const realCurrentMonthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
@@ -207,6 +211,7 @@ export default function PlanningTab({
     return 1;
   };
 
+  // Convierte texto pegado en una lista limpia, quitando viñetas y numeración inicial.
   const parseTasksFromText = (text) => {
     if (!text) return [];
     return text
@@ -233,6 +238,7 @@ export default function PlanningTab({
       .replace(/\s+/g, " ");
   };
 
+  // Busca coincidencias normalizadas para alertar de posibles tareas repetidas.
   const findSimilarTask = (description, taskList = tasks) => {
     const norm = normalizeText(description);
     if (!norm || norm.length < 3) return null;
@@ -250,6 +256,7 @@ export default function PlanningTab({
     );
   };
 
+  // Combina tareas del mes y resultados globales para sugerir coincidencias mientras se escribe.
   const getTaskSuggestions = (query, taskList = tasks) => {
     const normQuery = normalizeText(query);
     if (!normQuery || normQuery.length < 2) return [];
@@ -304,6 +311,7 @@ export default function PlanningTab({
     setIsBatchModalOpen(true);
   };
 
+  // Guarda solo las filas incluidas en la vista previa y deja intactas las excluidas.
   const handleSaveBatchTasks = async () => {
     const parsedList = parseTasksFromText(batchText);
     const validTasks = parsedList.filter((_, idx) => !excludedBatchIndices.has(idx));
@@ -345,6 +353,7 @@ export default function PlanningTab({
   };
 
   // --- HANDLERS BASE DE DATOS ---
+  // Persiste los cambios del formulario de tarea y solicita refrescar el dashboard padre.
   const handleSaveTask = async () => {
     if (!newTask.description) return;
     const { error } = await supabase
@@ -357,12 +366,14 @@ export default function PlanningTab({
     }
   };
 
+  // Elimina una tarea seleccionada tras confirmación.
   const handleDeleteTask = async (id) => {
     if (!confirm("¿Eliminar actividad?")) return;
     await supabase.from("personal_tasks").delete().eq("id", id);
     onUpdate();
   };
 
+  // Crea una categoría personal para clasificar tareas nuevas y existentes.
   const handleAddCategory = async () => {
     if (!newCategory.trim()) return;
     await supabase.from("personal_categories").insert([{ name: newCategory }]);
@@ -370,12 +381,14 @@ export default function PlanningTab({
     onUpdate();
   };
 
+  // Elimina una categoría seleccionada de la configuración personal.
   const handleDeleteCategory = async (id) => {
     if (!confirm("¿Borrar categoría?")) return;
     await supabase.from("personal_categories").delete().eq("id", id);
     onUpdate();
   };
 
+  // Reasigna una tarea arrastrada a otra semana, normalizando fechas/backlog cuando corresponde.
   const handleDropTask = async (e, targetWeek) => {
     e.preventDefault();
     // El id de Supabase es UUID (string) — NO parsear a número
@@ -412,6 +425,7 @@ export default function PlanningTab({
     onUpdate();
   };
 
+  // Variante táctil del cambio de semana, usada por el selector rápido de cada tarjeta.
   const handleMoveTaskToWeek = async (taskId, targetWeek) => {
     const taskToMove = tasks.find((t) => String(t.id) === String(taskId));
     if (!taskToMove) return;
@@ -442,6 +456,7 @@ export default function PlanningTab({
     onUpdate();
   };
 
+  // Guarda los campos rápidos de la tarea seleccionada sin abrir otro formulario.
   const handleQuickUpdate = async () => {
     const finalStatus =
       editingTask.progress >= 100 ? "COMPLETADO" : editingTask.status;
@@ -481,6 +496,7 @@ export default function PlanningTab({
 
   // --- LÓGICA DE VISIBILIDAD ---
   // Filtra tareas por búsqueda (descripción o categoría)
+  // Aplica el término de búsqueda a título/categoría antes de repartir tarjetas por semana.
   const matchesSearch = (task) => {
     if (!taskSearch.trim()) return true;
     const q = taskSearch.toLowerCase();
@@ -491,6 +507,7 @@ export default function PlanningTab({
   };
 
   // Calcula dinámicamente el rango de fechas que cubre una semana específica
+  // Calcula los límites de fechas que forman una semana visible del mes.
   const getWeekDateRange = (weekNum, date) => {
     const year = date.getFullYear();
     const month = date.getMonth();
@@ -514,6 +531,7 @@ export default function PlanningTab({
     return `Del ${firstDay} al ${lastDay} de ${monthName}`;
   };
 
+  // Decide la columna semanal priorizando backlog, rango de ejecución y luego target_week.
   const isTaskVisibleInWeek = (task, weekNum) => {
     const currentMonth = currentDate.getMonth();
     const currentYear = currentDate.getFullYear();
@@ -581,6 +599,7 @@ export default function PlanningTab({
         ? "bg-orange-100 text-orange-700"
         : "bg-blue-100 text-blue-700";
 
+  // Orden usado por la lista/resumen de tareas, independiente del orden en Supabase.
   const sortedTasks = [...tasks].sort((a, b) => {
     if (sortOrder === "PRIORITY") return a.priority - b.priority;
     if (sortOrder === "STATUS")
@@ -592,6 +611,7 @@ export default function PlanningTab({
   });
 
   // --- COPIAR RESUMEN SEMANAL ---
+  // Copia el resumen de la semana seleccionada como tabla compatible con Docs/Sheets.
   const handleCopySummary = async () => {
     const weekTasks = tasks.filter((t) =>
       isTaskVisibleInWeek(t, parseInt(summaryOptions.week)),
@@ -618,6 +638,7 @@ export default function PlanningTab({
   };
 
   // --- COPIAR REPORTE MENSUAL (NUEVO) ---
+  // Copia el listado ordenado del mes seleccionado en formato de reporte.
   const handleCopyMonthlyReport = async () => {
     const tableRows = sortedTasks
       .map(

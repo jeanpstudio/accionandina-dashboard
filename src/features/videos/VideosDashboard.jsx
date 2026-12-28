@@ -45,6 +45,7 @@ import {
 } from "lucide-react";
 
 // --- COMPONENTE INTERNO: UPLOAD UNIFICADO ---
+// Mantiene sincronizado el campo URL con el formulario y permite subir imágenes a Storage.
 const MediaUploader = ({
   onUpload,
   placeholder = "URL o Subir...",
@@ -56,9 +57,11 @@ const MediaUploader = ({
   const fileInputRef = useRef(null);
 
   useEffect(() => {
+    // Si cambia el registro seleccionado, refleja su URL actual en el input local.
     setUrl(initialValue);
   }, [initialValue]);
 
+  // Sube el archivo elegido al bucket compartido y comunica al padre su URL pública.
   const handleFile = async (e) => {
     const file = e.target.files[0];
     if (!file) return;
@@ -81,6 +84,7 @@ const MediaUploader = ({
     }
   };
 
+  // La URL escrita se propaga al formulario en cada cambio, igual que una carga exitosa.
   const handleUrlChange = (e) => {
     const val = e.target.value;
     setUrl(val);
@@ -121,25 +125,26 @@ const MediaUploader = ({
 };
 
 export default function VideosDashboard() {
-  // --- ESTADOS ---
+  // Registros cargados y catálogo de socios usados en tarjetas y asignaciones.
   const [videos, setVideos] = useState([]);
   const [partners, setPartners] = useState([]);
   const [loading, setLoading] = useState(true);
   const [isReadOnly, setIsReadOnly] = useState(true);
 
-  // UI
+  // Estado del panel de detalle: selección, pestaña abierta, filtro y modo edición.
   const [selectedVideoId, setSelectedVideoId] = useState(null);
   const [activeTab, setActiveTab] = useState("strategy");
   const [filterType, setFilterType] = useState("ALL");
   const [isEditing, setIsEditing] = useState(true);
 
-  // Formulario
+  // Borrador completo del proyecto seleccionado o del proyecto nuevo.
   const [formData, setFormData] = useState(initialFormState());
 
-  // Inputs Temporales (Storyboard)
+  // Campos temporales para añadir una toma antes de incorporarla al storyboard.
   const [tempShotUrl, setTempShotUrl] = useState("");
   const [tempShotCaption, setTempShotCaption] = useState("");
 
+  // Devuelve una forma de datos completa para evitar estados parciales al crear/cerrar.
   function initialFormState() {
     return {
       title: "",
@@ -162,9 +167,11 @@ export default function VideosDashboard() {
   }
 
   useEffect(() => {
+    // Carga permisos y datos una vez al montar el módulo.
     fetchDataAndPermissions();
   }, []);
 
+  // Determina el permiso de edición y, a continuación, carga los proyectos y socios.
   async function fetchDataAndPermissions() {
     setLoading(true);
     try {
@@ -199,6 +206,7 @@ export default function VideosDashboard() {
     setLoading(false);
   }
 
+  // Prefiere una miniatura de YouTube del video final; si no, usa la portada guardada.
   const getDisplayImage = (video) => {
     if (video.final_url) {
       const regExp =
@@ -211,6 +219,7 @@ export default function VideosDashboard() {
   };
 
   // --- ACTIONS ---
+  // Copia el registro seleccionado al formulario y normaliza arreglos opcionales.
   const handleSelectVideo = (video) => {
     if (selectedVideoId === video.id) {
       handleClosePanel();
@@ -227,6 +236,7 @@ export default function VideosDashboard() {
     setActiveTab("strategy");
   };
 
+  // Abre un borrador vacío solo cuando el perfil tiene permiso de edición.
   const handleCreateNew = () => {
     if (isReadOnly) return;
     setSelectedVideoId("NEW");
@@ -235,15 +245,18 @@ export default function VideosDashboard() {
     setActiveTab("strategy");
   };
 
+  // Cierra el panel y descarta el borrador local que estaba abierto.
   const handleClosePanel = () => {
     setSelectedVideoId(null);
     setFormData(initialFormState());
   };
+  // Actualiza el borrador en pantalla; la escritura persistente ocurre al guardar.
   const liveUpdate = (field, newData) => {
     if (isReadOnly) return;
     setFormData((prev) => ({ ...prev, [field]: newData }));
   };
 
+  // Valida el título, normaliza el presupuesto y crea o actualiza el registro.
   const handleSave = async () => {
     if (isReadOnly) return;
     if (!formData.title) return alert("El título es obligatorio");
@@ -260,6 +273,7 @@ export default function VideosDashboard() {
     else setIsEditing(false);
   };
 
+  // Borra el proyecto seleccionado solo tras confirmación y recarga el tablero.
   const handleDelete = async () => {
     if (isReadOnly || !confirm("¿Eliminar proyecto?")) return;
     await supabase.from("videos").delete().eq("id", selectedVideoId);
@@ -268,6 +282,7 @@ export default function VideosDashboard() {
   };
 
   // --- EXPORTAR A DOCS ---
+  // Copia una ficha HTML enriquecida al portapapeles y abre un documento de Google Docs.
   const handleExport = async () => {
     if (!formData.title) return;
 
@@ -343,6 +358,7 @@ export default function VideosDashboard() {
   };
 
   // --- LOGIC HELPERS ---
+  // Añade un socio al arreglo de IDs evitando duplicados.
   const handleAddPartner = (e) => {
     if (isReadOnly) return;
     const id = e.target.value;
@@ -351,12 +367,14 @@ export default function VideosDashboard() {
       liveUpdate("partner_ids", [...(formData.partner_ids || []), id]);
     e.target.value = "";
   };
+  // Retira una asignación sin modificar los demás campos del proyecto.
   const handleRemovePartner = (id) =>
     liveUpdate(
       "partner_ids",
       formData.partner_ids.filter((pid) => pid !== id),
     );
 
+  // Cada fila de logística representa fecha, actividad, participantes y estado.
   const addLogisticsRow = () =>
     setFormData({
       ...formData,
@@ -371,6 +389,7 @@ export default function VideosDashboard() {
         },
       ],
     });
+  // Cambia un solo campo de la fila de logística cuyo ID coincide.
   const updateLogisticsRow = (id, field, value) =>
     setFormData({
       ...formData,
@@ -378,12 +397,14 @@ export default function VideosDashboard() {
         r.id === id ? { ...r, [field]: value } : r,
       ),
     });
+  // Elimina del cronograma la fila indicada.
   const removeLogisticsRow = (id) =>
     setFormData({
       ...formData,
       logistics: formData.logistics.filter((r) => r.id !== id),
     });
 
+  // Añade una toma al storyboard usando los dos campos temporales del formulario.
   const addShot = () => {
     if (!tempShotUrl) return;
     setFormData({
@@ -396,12 +417,14 @@ export default function VideosDashboard() {
     setTempShotUrl("");
     setTempShotCaption("");
   };
+  // Quita del storyboard la toma indicada.
   const removeShot = (id) =>
     setFormData({
       ...formData,
       storyboard: formData.storyboard.filter((s) => s.id !== id),
     });
 
+  // Convierte el tipo interno de producción en etiqueta e icono para la interfaz.
   const getTypeBadge = (type) => {
     switch (type) {
       case "IN_HOUSE":
@@ -414,6 +437,7 @@ export default function VideosDashboard() {
         return { label: "General", icon: Film };
     }
   };
+  // Asocia cada estado del flujo de producción con sus clases visuales.
   const getStatusColor = (s) =>
     ({
       IDEA: "bg-gray-100 text-gray-500",
@@ -432,7 +456,7 @@ export default function VideosDashboard() {
 
   return (
     <div className="flex-1 flex flex-col bg-gray-50/30 overflow-hidden font-sans min-h-0">
-      {/* 1. SLIDER SUPERIOR */}
+      {/* Fichas seleccionables de proyectos con filtros por tipo de producción. */}
       <div className="h-[40vh] min-h-[350px] border-b border-gray-200 bg-gray-50/30 flex flex-col shrink-0">
         <div className="px-4 sm:px-8 py-3 sm:py-5 flex flex-col sm:flex-row justify-between items-start sm:items-end bg-white/80 backdrop-blur-sm border-b border-gray-100 shrink-0 gap-4">
           <div>
@@ -556,7 +580,7 @@ export default function VideosDashboard() {
         </div>
       </div>
 
-      {/* 2. GESTIÓN INFERIOR */}
+      {/* Panel de detalle: permanece vacío hasta seleccionar o crear un proyecto. */}
       <div className="flex-1 bg-white overflow-hidden flex flex-col relative z-10 shadow-t border-t border-gray-100">
         {!selectedVideoId ? (
           <div className="flex-1 flex flex-col items-center justify-center text-gray-300 bg-gray-50/30">
@@ -649,7 +673,7 @@ export default function VideosDashboard() {
 
             <div className="flex-1 overflow-y-auto bg-gray-50/30 p-8 custom-scrollbar">
               <div className="max-w-5xl mx-auto bg-white rounded-[32px] shadow-sm border border-gray-100 min-h-[500px] p-8">
-                {/* TAB 1: ESTRATEGIA */}
+                {/* Estrategia: objetivo, modalidad/equipo, estado, fechas y presupuesto. */}
                 {activeTab === "strategy" && (
                   <div className="grid grid-cols-12 gap-8">
                     <div className="col-span-12 md:col-span-8 space-y-6">
@@ -895,7 +919,7 @@ export default function VideosDashboard() {
                   </div>
                 )}
 
-                {/* TAB 2: LOGÍSTICA */}
+                {/* Logística: cronograma editable de actividades y participantes del rodaje. */}
                 {activeTab === "logistics" && (
                   <div className="space-y-6">
                     <div className="flex justify-between items-center">
@@ -1018,7 +1042,7 @@ export default function VideosDashboard() {
                   </div>
                 )}
 
-                {/* TAB 3: GUION & COPY */}
+                {/* Guion y copy: campos de redacción para producción y redes. */}
                 {activeTab === "script" && (
                   <div className="grid grid-cols-12 gap-8 h-full">
                     <div className="col-span-8 flex flex-col h-[500px]">
@@ -1060,7 +1084,7 @@ export default function VideosDashboard() {
                   </div>
                 )}
 
-                {/* TAB 4: VISUALS (CON UPLOAD UNIFICADO) */}
+                {/* Visuales: storyboard con archivos/URLs y miniaturas de cada toma. */}
                 {activeTab === "visuals" && (
                   <div className="space-y-8">
                     <div className="grid grid-cols-2 gap-6">

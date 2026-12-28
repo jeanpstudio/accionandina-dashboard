@@ -62,6 +62,7 @@ import {
 } from "lucide-react";
 
 // --- PALETA CORPORATIVA ---
+// Colores compartidos por los controles del editor y el HTML exportado.
 const COLORS = {
   primary: "#005E31",
   secondary: "#004B27",
@@ -70,6 +71,7 @@ const COLORS = {
   bg: "#F3F4F6",
 };
 
+// Tipos de bloque disponibles en el menú de inserción y sus etiquetas/iconos.
 const BLOCK_TYPES = [
   { id: "header", label: "Cabecera", icon: Layout, desc: "Logos y Fondo" },
   {
@@ -143,8 +145,10 @@ const BLOCK_TYPES = [
   },
 ];
 
+// Clona plantillas JSON para que editar una copia no altere las constantes originales.
 const cloneTemplate = (tpl) => JSON.parse(JSON.stringify(tpl));
 
+// Estructura inicial del correo modular: cabecera y pie permanecen en los extremos.
 const INITIAL_BLOCKS = [
   {
     id: "header_1",
@@ -172,6 +176,7 @@ const INITIAL_BLOCKS = [
 ];
 
 // --- LOGOS DE MARCA ---
+// Variantes de logotipos claros/oscuros usadas por los bloques de cabecera y pie.
 const BRAND_LOGOS = {
   white: {
     aa: "https://accion-andina.org/wp-content/uploads/2025/12/accion-andina-blanco-scaled.png",
@@ -185,6 +190,7 @@ const BRAND_LOGOS = {
   }
 };
 
+// Dimensiones recomendadas que orientan la carga de cada recurso visual.
 const RECOMMENDED_SIZES = {
   hero: "600x350px",
   hero_bg: "600x400px",
@@ -196,6 +202,7 @@ const RECOMMENDED_SIZES = {
   video_showcase: "640x360px",
 };
 
+// Valores iniciales para bloques que necesitan varios campos antes de editarse.
 const BLOCK_DEFAULTS = {
   section_banner: { text: "Sección destacada", accentColor: "#005E31" },
   metrics_strip: {
@@ -292,6 +299,7 @@ const BLOCK_DEFAULTS = {
 const COLOR_SWATCHES = ["#C9A227", "#D23F2E", "#005E31", "#0D3320"];
 
 // --- COMPONENTE EDITOR DE TEXTO RICO ---
+// Proporciona formato HTML básico insertando etiquetas alrededor de la selección.
 const RichTextEditor = ({ label, value, onChange, placeholder, rows = 3 }) => {
   const textareaRef = useRef(null);
   const [showColorPicker, setShowColorPicker] = useState(false);
@@ -399,14 +407,18 @@ const RichTextEditor = ({ label, value, onChange, placeholder, rows = 3 }) => {
 };
 
 export default function MailingBuilder() {
+  // blocks es el modelo editable que alimenta tanto el panel como el preview final.
   const [blocks, setBlocks] = useState(INITIAL_BLOCKS);
+  // La plantilla indica qué estructura cargar; modular es el diseño base del editor.
   const [activeTemplate, setActiveTemplate] = useState("modular");
+  // Estado local de vista previa y controles de carga/copia/menú.
   const [previewMode, setPreviewMode] = useState("desktop");
   const [loadingUpload, setLoadingUpload] = useState({});
   const [isCopied, setIsCopied] = useState(false);
   const [showBlockMenu, setShowBlockMenu] = useState(false);
   const [enabled, setEnabled] = useState(false);
 
+  // Reemplaza el diseño completo por una copia limpia de la plantilla elegida.
   const loadTemplate = (templateId) => {
     if (templateId === activeTemplate) return;
     if (templateId === "modular") {
@@ -422,6 +434,7 @@ export default function MailingBuilder() {
   };
 
   useEffect(() => {
+    // Activa la transición de entrada tras el primer frame y la cancela al desmontar.
     const animation = requestAnimationFrame(() => setEnabled(true));
     return () => {
       cancelAnimationFrame(animation);
@@ -430,6 +443,7 @@ export default function MailingBuilder() {
   }, []);
 
   // --- GESTIÓN DE BLOQUES ---
+  // Inserta un bloque antes del pie, manteniendo cabecera y pie como límites.
   const addBlock = (type) => {
     const defaultData = BLOCK_DEFAULTS[type] ? { ...BLOCK_DEFAULTS[type] } : {};
     const newBlock = { id: `${type}_${Date.now()}`, type: type, data: defaultData };
@@ -440,6 +454,7 @@ export default function MailingBuilder() {
     setShowBlockMenu(false);
   };
 
+  // Solicita confirmación antes de quitar un bloque del diseño actual.
   const removeBlock = (index) => {
     if (confirm("¿Eliminar esta sección?")) {
       const newBlocks = blocks.filter((_, i) => i !== index);
@@ -447,6 +462,7 @@ export default function MailingBuilder() {
     }
   };
 
+  // Reordena con drag-and-drop, pero protege la cabecera y el pie de página.
   const onDragEnd = (result) => {
     if (!result.destination) return;
 
@@ -467,6 +483,7 @@ export default function MailingBuilder() {
     setBlocks(items);
   };
 
+  // Cambia una propiedad del bloque manteniendo el resto de datos del bloque intactos.
   const updateBlockData = (index, field, value) => {
     const newBlocks = [...blocks];
     newBlocks[index] = {
@@ -477,6 +494,7 @@ export default function MailingBuilder() {
   };
 
   // --- IMÁGENES ---
+  // Carga una imagen al Storage y escribe su URL pública en el campo del bloque.
   const handleFileUpload = async (e, index, field) => {
     const file = e.target.files[0];
     if (!file) return;
@@ -504,6 +522,7 @@ export default function MailingBuilder() {
   };
 
   // --- RENDERIZADORES HTML ---
+  // Estilos inline compartidos: muchos clientes de correo no respetan hojas CSS externas.
   const S = {
     body: "margin:0;padding:0;background-color:#f4f7f6;font-family:Helvetica,Arial,sans-serif;",
     container: "max-width:600px;margin:0 auto;background-color:#ffffff;",
@@ -518,7 +537,7 @@ export default function MailingBuilder() {
       "background-color:#F3F4F6;border:2px dashed #E5E7EB;color:#9CA3AF;text-align:center;font-weight:bold;font-size:12px;text-transform:uppercase;letter-spacing:1px;",
   };
 
-  // Helper para renderizar imagen o caja gris si está vacía
+  // Renderiza la imagen cargada o un wireframe que señala el espacio pendiente.
   const renderImageOrPlaceholder = (
     src,
     height = "200px",
@@ -534,9 +553,11 @@ export default function MailingBuilder() {
       `;
   };
 
+  // Convierte cada tipo de bloque del modelo en HTML de tablas compatible con correo.
   const renderBlockHTML = (block) => {
     const d = block.data;
     switch (block.type) {
+      // Cabecera con variantes de marca, logotipo y enlaces sociales.
       case "header": {
         if (d.variant === "editorial") {
           const bg = d.bgColor === "white" ? "#ffffff" : COLORS.primary;
@@ -582,6 +603,7 @@ export default function MailingBuilder() {
             </td></tr>`;
       }
 
+      // Imagen principal con título, texto introductorio y llamada a la acción opcional.
       case "hero":
         return `<tr><td style="padding:0;background-color:#0D3320;">${renderImageOrPlaceholder(
           d.image,
@@ -609,6 +631,7 @@ export default function MailingBuilder() {
           }
             </td></tr>`;
 
+      // Banner con texto superpuesto sobre una imagen de fondo.
       case "hero_bg": {
         const bgImg = d.image || "";
         const bgStyle = bgImg
@@ -622,6 +645,7 @@ export default function MailingBuilder() {
           </td></tr>`;
       }
 
+      // Separador visual que introduce una nueva sección editorial.
       case "section_banner": {
         const bannerColor = d.accentColor || COLORS.primary;
         return `<tr><td style="padding:0 36px;">
@@ -637,6 +661,7 @@ export default function MailingBuilder() {
           </td></tr>`;
       }
 
+      // Tres indicadores numéricos presentados en una franja de impacto.
       case "metrics_strip": {
         const isDark = d.theme === "dark";
         const bg = isDark ? "#092A19" : "#F4F5EC";
@@ -674,6 +699,7 @@ export default function MailingBuilder() {
           </td></tr>`;
       }
 
+      // Lista compacta de hitos con etiquetas, textos y enlaces opcionales.
       case "agenda_list": {
         const items = [1, 2, 3, 4]
           .map((n) => ({
@@ -707,6 +733,7 @@ export default function MailingBuilder() {
           <tr><td style="padding:0 36px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="border-top:1px solid #E5E7EB;height:1px;font-size:0;line-height:0;">&nbsp;</td></tr></table></td></tr>`;
       }
 
+      // Postal narrativa con imagen, relato, fotos secundarias y cita destacada.
       case "editorial_postal":
         return `<tr><td style="padding:26px 36px 24px 36px;">
             ${d.eyebrow ? `<p style="margin:0 0 6px 0;font-size:11px;font-weight:bold;color:${COLORS.primary};letter-spacing:1px;text-transform:uppercase;">${d.eyebrow}</p>` : ""}
@@ -749,6 +776,7 @@ export default function MailingBuilder() {
               : ""
           }`;
 
+      // Cuadrícula fija de cuatro imágenes con leyendas.
       case "photo_grid_4":
         return `<tr><td style="padding:26px 36px 24px 36px;">
             ${d.eyebrow ? `<p style="margin:0 0 6px 0;font-size:11px;font-weight:bold;color:${COLORS.primary};letter-spacing:1px;text-transform:uppercase;">${d.eyebrow}</p>` : ""}
@@ -786,6 +814,7 @@ export default function MailingBuilder() {
               : ""
           }`;
 
+      // Bloque de hasta tres videos con miniatura, descripción y enlace de salida.
       case "video_showcase":
         return `<tr><td style="background-color:#092A19;padding:36px 36px 34px 36px;">
             ${d.eyebrow ? `<p style="margin:0 0 6px 0;font-size:11px;font-weight:bold;color:#C9A227;letter-spacing:1.2px;text-transform:uppercase;text-align:center;">${d.eyebrow}</p>` : ""}
@@ -833,6 +862,7 @@ export default function MailingBuilder() {
             </table>
           </td></tr>`;
 
+      // Bloques modulares simples: texto, artículo, dos columnas y video enlazado.
       case "text":
         return `<tr><td style="${S.content
           };padding-top:10px;padding-bottom:10px;">
@@ -925,6 +955,7 @@ export default function MailingBuilder() {
           };padding:16px 40px;font-size:16px;">${d.text || "Botón de Acción"}</a>
             </td></tr>`;
 
+      // Pie de marca con firma, enlaces configurables y redes sociales.
       case "footer": {
         if (d.variant === "editorial") {
           const hasAnySocialKey = [1, 2, 3, 4, 5].some(
@@ -981,6 +1012,7 @@ export default function MailingBuilder() {
     }
   };
 
+  // Envuelve los bloques renderizados en un documento HTML completo para copiar.
   const generateFullHTML = () => {
     const bodyContent = blocks.map(renderBlockHTML).join("");
     const isEditorial = activeTemplate !== "modular";
@@ -991,6 +1023,7 @@ export default function MailingBuilder() {
     return `<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"></head><body style="margin:0;padding:0;background-color:${outerBg};font-family:'Lato',Arial,Helvetica,sans-serif;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:${outerBg};padding:24px 12px;"><tr><td align="center"><table role="presentation" border="0" cellpadding="0" cellspacing="0" width="600" style="${tableStyle}">${bodyContent}</table></td></tr></table></body></html>`;
   };
 
+  // Copia el HTML en formato compatible para pegarlo conservando el diseño visual.
   const copyVisual = () => {
     const html = generateFullHTML();
     const tempDiv = document.createElement("div");
@@ -1062,7 +1095,7 @@ export default function MailingBuilder() {
       <div className="flex flex-col lg:flex-row flex-1 overflow-hidden min-h-0">
         {/* PANEL IZQUIERDO: CONSTRUCTOR DE BLOQUES */}
         <aside className="w-full lg:w-[420px] bg-white border-r border-gray-100 flex flex-col h-auto lg:h-full z-10 shadow-[4px_0_24px_rgba(0,0,0,0.02)] relative shrink-0">
-          {/* Selector de Plantillas Preguardadas */}
+          {/* Cambiar de plantilla reemplaza el diseño actual por una copia prearmada. */}
           <div className="px-4 pt-4 pb-3 border-b border-gray-100 bg-gray-50/70 shrink-0">
             <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-2">
               Plantillas editables
@@ -1088,7 +1121,7 @@ export default function MailingBuilder() {
               ))}
             </div>
           </div>
-          {/* Lista de Bloques */}
+          {/* El orden de esta lista es el mismo que se renderiza en el correo final. */}
           <div className="flex-1 overflow-y-auto custom-scrollbar p-6 pb-24">
             {enabled && (
               <DragDropContext onDragEnd={onDragEnd}>
@@ -1108,7 +1141,7 @@ export default function MailingBuilder() {
                                 className={`border ${snapshot.isDragging ? "border-brand shadow-xl scale-[1.02]" : "border-gray-200 shadow-sm"} rounded-xl bg-white overflow-hidden group hover:border-brand/30 transition-all animate-in slide-in-from-left-2 duration-300 relative`}
                                 style={provided.draggableProps.style}
                               >
-                                {/* Header del Bloque */}
+                                {/* Identifica el bloque y ofrece arrastre/eliminación si no es fijo. */}
                                 <div className="bg-gray-50 px-4 py-3 border-b border-gray-100 flex justify-between items-center cursor-default">
                                   <div className="flex items-center gap-3">
                                     {!isFixed && (
@@ -1137,9 +1170,9 @@ export default function MailingBuilder() {
                                   )}
                                 </div>
 
-                                {/* Formulario del Bloque */}
+                                {/* Cada rama muestra solo los controles aplicables al tipo de bloque. */}
                                 <div className="p-4 space-y-4">
-                                  {/* Campos Comunes Header/Footer */}
+                                {/* Configuración compartida de fondo y variante de cabecera/pie. */}
                                   {["header", "footer"].includes(block.type) && (
                                     <div className="space-y-2 mb-2">
                                       <div className="flex gap-2">
@@ -1173,7 +1206,7 @@ export default function MailingBuilder() {
                                     </div>
                                   )}
 
-                                  {/* Subida de Imagen (Generica — excluye photo_grid_4 que tiene 4 propios) */}
+                                  {/* Carga reutilizable para bloques con una imagen o la primera columna. */}
                                   {["hero", "hero_bg", "video", "article", "grid_2"].includes(block.type) && (
                                     <div className="space-y-2">
                                       {block.type === "grid_2" && (
@@ -1238,7 +1271,7 @@ export default function MailingBuilder() {
                                     </div>
                                   )}
 
-                                  {/* Campos Dinámicos Titulo + Descripción */}
+                                  {/* Campos comunes para título y texto enriquecido de bloques narrativos. */}
                                   {(block.type === "hero" ||
                                     block.type === "hero_bg" ||
                                     block.type === "article" ||
@@ -1289,6 +1322,7 @@ export default function MailingBuilder() {
                                     />
                                   )}
 
+                                  {/* La cuadrícula de dos columnas mantiene campos independientes por lado. */}
                                   {block.type === "grid_2" && (
                                     <>
                                       <input
@@ -1421,6 +1455,7 @@ export default function MailingBuilder() {
                                     </>
                                   )}
 
+                                  {/* La variante editorial permite personalizar edición, marca y enlace del logo. */}
                                   {block.type === "header" && block.data.variant === "editorial" && (
                                     <div className="space-y-2">
                                       <input
@@ -1483,6 +1518,7 @@ export default function MailingBuilder() {
                                     </div>
                                   )}
 
+                                  {/* El hero añade pie de foto y color de su etiqueta superior. */}
                                   {block.type === "hero" && (
                                     <div className="space-y-2">
                                       <input
@@ -1528,6 +1564,7 @@ export default function MailingBuilder() {
                                     </div>
                                   )}
 
+                                  {/* El divisor solo necesita texto y color de acento. */}
                                   {block.type === "section_banner" && (
                                     <div className="space-y-2">
                                       <input
@@ -1559,6 +1596,7 @@ export default function MailingBuilder() {
                                     </div>
                                   )}
 
+                                  {/* Los tres indicadores comparten tema visual y campos de cifra/etiqueta. */}
                                   {block.type === "metrics_strip" && (
                                     <div className="space-y-2">
                                       <div className="flex gap-2">
@@ -1627,6 +1665,7 @@ export default function MailingBuilder() {
                                     </div>
                                   )}
 
+                                  {/* La agenda contiene hasta cuatro hitos con título, resumen y enlace. */}
                                   {block.type === "agenda_list" && (
                                     <div className="space-y-2">
                                       <input
@@ -1695,6 +1734,7 @@ export default function MailingBuilder() {
                                     </div>
                                   )}
 
+                                  {/* La postal reúne relato principal, cita, dos fotos secundarias y enlace. */}
                                   {block.type === "editorial_postal" && (
                                     <div className="space-y-2">
                                       <input
@@ -1825,6 +1865,7 @@ export default function MailingBuilder() {
                                     </div>
                                   )}
 
+                                  {/* Cuatro imágenes con leyendas editables forman la crónica visual. */}
                                   {block.type === "photo_grid_4" && (
                                     <div className="space-y-2">
                                       <input
@@ -1900,6 +1941,7 @@ export default function MailingBuilder() {
                                     </div>
                                   )}
 
+                                  {/* El especial audiovisual configura una pieza principal y dos secundarias. */}
                                   {block.type === "video_showcase" && (
                                     <div className="space-y-2">
                                       <input
@@ -1990,6 +2032,7 @@ export default function MailingBuilder() {
                                     </div>
                                   )}
 
+                                  {/* El botón puede ser una llamada simple o un cierre editorial extendido. */}
                                   {block.type === "button" && (
                                     <div className="space-y-2">
                                       <div className="flex gap-2">
@@ -2034,6 +2077,7 @@ export default function MailingBuilder() {
                                     </div>
                                   )}
 
+                                  {/* El pie configura firma, redes, enlaces y créditos de la organización. */}
                                   {block.type === "footer" && (
                                     <div className="space-y-2">
                                       <input
@@ -2106,6 +2150,7 @@ export default function MailingBuilder() {
                                     </div>
                                   )}
 
+                                  {/* Campos de llamada a la acción compartidos por bloques con enlace. */}
                                   {/* Botones Extra  */}
                                   {(block.type === "hero" ||
                                     block.type === "hero_bg" ||
@@ -2212,7 +2257,7 @@ export default function MailingBuilder() {
           )}
         </aside>
 
-        {/* PREVIEW */}
+        {/* Preview del HTML generado; el ancho cambia para simular escritorio o móvil. */}
         <main className="flex-1 bg-gray-200/80 flex justify-center items-start pt-10 overflow-y-auto custom-scrollbar relative">
           <div
             className={`transition-all duration-500 bg-white shadow-2xl overflow-hidden mb-20 ${previewMode === "mobile"

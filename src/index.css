@@ -1,5 +1,6 @@
 @import "tailwindcss";
 
+/* Tokens de marca que Tailwind convierte en utilidades de color para toda la app. */
 @theme {
   /* 👇 PALETA: "Deep Highland Forest" */
   
@@ -18,7 +19,7 @@
   --color-accent-hover: #b01b11;
 }
 
-/* Scrollbars personalizados y ligeros */
+/* Scrollbars discretos para zonas con contenido desplazable dentro de la interfaz. */
 .custom-scrollbar {
   scrollbar-width: thin;
   scrollbar-color: rgba(10, 31, 20, 0.2) transparent;
@@ -42,7 +43,7 @@
   background: rgba(10, 31, 20, 0.35);
 }
 
-/* Transición suave para escalado de texto */
+/* Suaviza el cambio de tamaño raíz aplicado por LayoutContext al ajustar el zoom. */
 html {
   transition: font-size 0.15s ease-out;
 }

@@ -33,18 +33,18 @@ import CampaignWorkplan from "./tabs/CampaignWorkplan";
 import CampaignStrategy from "./tabs/CampaignStrategy";
 import CampaignConfig from "./tabs/CampaignConfig";
 export default function CampaignsDashboard() {
-  // --- ESTADOS DE DATOS ---
+  // Datos base para el tablero: campañas visibles y socios que se pueden asignar.
   const [campaigns, setCampaigns] = useState([]); // Lista maestra de campañas
   const [partners, setPartners] = useState([]);    // Lista de socios para asignación
   const [loading, setLoading] = useState(true);
   const [isReadOnly, setIsReadOnly] = useState(true); // RBAC: Determina si el usuario puede editar campañas
 
-  // --- ESTADOS DE NAVEGACIÓN INTERNA ---
+  // Estado del editor inferior, su pestaña y el filtro transversal del Kanban.
   const [selectedCampaignId, setSelectedCampaignId] = useState(null); // ID de la campaña en el editor ("NEW" para creación)
   const [activeTab, setActiveTab] = useState("workplan"); // Pestaña del panel de detalle
   const [partnerFilter, setPartnerFilter] = useState("ALL"); // Filtro global por socio
 
-  // Buffer de datos para el formulario de edición
+  // Borrador editable del detalle; se reemplaza al seleccionar o crear una campaña.
   const [formData, setFormData] = useState(initialFormState());
 
   /**
@@ -79,9 +79,8 @@ export default function CampaignsDashboard() {
   }, []);
 
   /**
-   * fetchDataAndPermissions: 
-   * 1. Verifica si el usuario actual tiene rol de 'admin' o permiso explícito 'edit_campaigns'.
-   * 2. Descarga la lista completa de campañas y socios activos.
+   * Resuelve primero el permiso de edición y luego carga las campañas y los socios
+   * activos que alimentan el tablero y los formularios del editor.
    */
   async function fetchDataAndPermissions() {
     setLoading(true);
@@ -150,14 +149,14 @@ export default function CampaignsDashboard() {
   };
 
   /**
-   * liveUpdate: Permite actualizar campos individuales en tiempo real tanto en 
-   * el estado local como en Supabase para una experiencia sin botones de "Guardar" manuales.
+   * Actualiza un campo del borrador y, para campañas existentes, persiste el cambio
+   * al instante. La campaña nueva espera a handleSaveFull porque aún no tiene ID.
    */
   const liveUpdate = async (field, newData) => {
     if (isReadOnly) return;
     setFormData((prev) => ({ ...prev, [field]: newData }));
 
-    // Si estamos editando una campaña existente, persistimos el cambio de inmediato
+    // Solo una fila ya creada puede recibir una actualización inmediata en Supabase.
     if (selectedCampaignId && selectedCampaignId !== "NEW") {
       setCampaigns((prev) =>
         prev.map((c) =>
@@ -172,14 +171,14 @@ export default function CampaignsDashboard() {
   };
 
   /**
-   * handleSaveFull: Guarda todos los cambios del formulario. 
-   * Usado principalmente para creación (NEW) o actualizaciones masivas de presupuesto.
+   * Persiste el formulario completo para nuevas campañas o cambios agrupados.
+   * Antes recalcula el total a partir de las líneas de presupuesto.
    */
   const handleSaveFull = async () => {
     if (isReadOnly) return;
     const payload = { ...formData };
 
-    // Recalcula el presupuesto total sumando todas las líneas de detalle
+    // El total se deriva de las partidas para no depender de una cifra digitada aparte.
     payload.budget = (payload.budget_details || []).reduce(
       (acc, item) => acc + parseFloat(item.amount || 0),
       0,
@@ -210,6 +209,7 @@ export default function CampaignsDashboard() {
     fetchDataAndPermissions();
   };
 
+  // Mover una tarjeta cambia su estado Kanban y sincroniza también el borrador abierto.
   const handleDropCampaign = async (e, targetStatus) => {
     if (isReadOnly) return;
     e.preventDefault();
@@ -228,16 +228,18 @@ export default function CampaignsDashboard() {
       .eq("id", campaignId);
   };
 
+  /**
+   * Punto de entrada del botón de exportación. Actualmente solo muestra un aviso:
+   * la generación/descarga del reporte todavía no está implementada aquí.
+   */
   const handleExportCampaignReport = async () => {
-    // ... (Tu función de exportar IGUAL) ...
     if (!formData) return;
     const getPartnerName = (id) =>
       partners.find((p) => p.id === id)?.name || "N/A";
-    // ... (resto del código de exportar) ...
-    // Simulación rápida para que el componente no falle si copias y pegas
     alert("Iniciando exportación...");
   };
 
+  // Asigna un color breve a la prioridad en la tarjeta del tablero.
   const getPriorityColor = (p) => {
     if (p === "ALTA") return "bg-red-50 text-red-600 border-red-200";
     if (p === "BAJA") return "bg-gray-50 text-gray-500 border-gray-200";
@@ -251,6 +253,7 @@ export default function CampaignsDashboard() {
       </div>
     );
 
+  // Orden y etiquetas que definen las columnas/estados del tablero Kanban.
   const columns = [
     { id: "IDEACION", label: "Ideación", color: "border-gray-200" },
     { id: "PRODUCCION", label: "Producción", color: "border-blue-100" },
@@ -261,7 +264,7 @@ export default function CampaignsDashboard() {
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden bg-gray-50/30 font-sans relative min-h-0">
-      {/* 1. KANBAN SUPERIOR */}
+      {/* Tablero de estados con filtro de socio, alertas y arrastre entre columnas. */}
       <div className="h-[45vh] lg:h-[35vh] min-h-[300px] lg:min-h-[250px] border-b border-gray-200 bg-gray-50/30 flex flex-col relative">
         <div className="px-4 md:px-8 py-4 flex flex-col sm:flex-row justify-between items-start sm:items-end bg-white/80 backdrop-blur-sm border-b border-gray-100 shrink-0 gap-4">
           <div>
@@ -373,7 +376,7 @@ export default function CampaignsDashboard() {
         </div>
       </div>
 
-      {/* 2. PANEL DE GESTIÓN (TABS) - SIN CAMBIOS AQUÍ */}
+      {/* Editor inferior de la campaña seleccionada, dividido en pestañas funcionales. */}
       <div className="flex-1 bg-white overflow-hidden flex flex-col relative z-10 shadow-t border-t border-gray-100">
         {!selectedCampaignId ? (
           <div className="flex-1 flex flex-col items-center justify-center text-gray-300 bg-gray-50/30">

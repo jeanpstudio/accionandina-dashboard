@@ -10,6 +10,7 @@
  *  - QUARTERLY_TEMPLATE: Reporte Trimestral de Impacto para socios/donantes (tablero oscuro, avances regionales, crónica visual y videos).
  */
 
+// Valores comunes del pie editorial; cada plantilla puede sobrescribirlos al expandirlos.
 export const DEFAULT_EDITORIAL_SOCIALS = {
   social1Label: "Instagram",
   social1Url: "https://www.instagram.com/accionandina/",
@@ -25,6 +26,7 @@ export const DEFAULT_EDITORIAL_SOCIALS = {
   link1Url: "",
 };
 
+// Boletín narrativo: abre con una historia, intercala postales e imágenes y cierra con videos.
 export const EDITORIAL_TEMPLATE = [
   {
     id: "header_ed",
@@ -193,6 +195,7 @@ export const EDITORIAL_TEMPLATE = [
   },
 ];
 
+// Plantilla mensual orientada a cifras del periodo, avances de campo y próximos hitos.
 export const MONTHLY_TEMPLATE = [
   {
     id: "header_m",
@@ -356,6 +359,7 @@ export const MONTHLY_TEMPLATE = [
   },
 ];
 
+// Informe trimestral para presentar resultados consolidados a socios y donantes.
 export const QUARTERLY_TEMPLATE = [
   {
     id: "header_q",

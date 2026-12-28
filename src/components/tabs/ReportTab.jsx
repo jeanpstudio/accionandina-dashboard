@@ -30,9 +30,11 @@ export default function ReportTab({
   currentDate,
   onUpdate,
 }) {
+  // Reflexiones editadas localmente hasta que el usuario guarda el cierre del mes.
   const [localReflections, setLocalReflections] = useState(reflections);
   const [isSlideMode, setIsSlideMode] = useState(false);
 
+  // Inserta o actualiza una única reflexión vinculada a monthKey.
   const handleSaveReflections = async () => {
     const { data: existing } = await supabase
       .from("personal_reflections")
@@ -52,6 +54,7 @@ export default function ReportTab({
     onUpdate();
   };
 
+  // Porcentaje mensual de tareas completas; un mes sin tareas se muestra en cero.
   const completionRate = Math.round(
     (tasks.filter((t) => t.status === "COMPLETADO").length / tasks.length ||
       0) * 100,

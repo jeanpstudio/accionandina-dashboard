@@ -24,35 +24,40 @@ import {
 } from "lucide-react";
 import { supabase } from "../app/supabase";
 
+// Editor controlado desde fuera: `value` refleja HTML, `onChange` devuelve HTML
+// actualizado y `minHeight` adapta el espacio de escritura al formulario anfitrión.
 export default function RichEditor({
   value,
   onChange,
   placeholder,
   minHeight = "150px",
 }) {
+  // La edición ocurre directamente en el DOM para conservar cursor y selección.
   const editorRef = useRef(null);
+  // Referencia al input oculto que abre el selector nativo de archivos.
   const fileInputRef = useRef(null);
 
-  // Estados UI
+  // Estado del panel de URL, su texto temporal y el indicador de carga de imagen.
   const [showUrlInput, setShowUrlInput] = useState(false);
   const [imageUrl, setImageUrl] = useState("");
   const [isUploading, setIsUploading] = useState(false);
 
-  // --- CORRECCIÓN DEL CURSOR SALTARÍN ---
-  // Sincronizar el contenido solo si es diferente al actual.
-  // Esto evita que React "re-pinte" el HTML mientras escribes.
+  // React sincroniza cambios externos al editor, pero no reescribe el mismo HTML:
+  // esa comparación evita mover el cursor cada vez que el padre vuelve a renderizar.
   useEffect(() => {
     if (editorRef.current && value !== editorRef.current.innerHTML) {
       editorRef.current.innerHTML = value || "";
     }
   }, [value]);
 
+  // Ejecuta un comando de formato del navegador sobre la selección actual y luego
+  // propaga el HTML resultante al componente padre.
   const execCmd = (cmd, val = null) => {
     document.execCommand(cmd, false, val);
     if (editorRef.current) onChange(editorRef.current.innerHTML);
   };
 
-  // --- PASTE SANITIZER ---
+  // El pegado se reduce a texto plano para no introducir estilos o HTML arbitrario.
   const handlePaste = (e) => {
     e.preventDefault();
     const text = (e.clipboardData || window.clipboardData).getData("text");
@@ -60,6 +65,7 @@ export default function RichEditor({
     if (editorRef.current) onChange(editorRef.current.innerHTML);
   };
 
+  // Inserta una imagen enlazada en la posición actual del cursor y cierra el panel.
   const insertImageByUrl = () => {
     if (imageUrl) {
       const imgHtml = `<img src="${imageUrl}" alt="img" style="max-width: 100%; height: auto; border-radius: 12px; margin: 16px 0; display: block;" />`;
@@ -69,12 +75,14 @@ export default function RichEditor({
     }
   };
 
+  // Sube la imagen seleccionada a Storage y luego inserta su URL pública en el editor.
   const handleFileUpload = async (e) => {
     const file = e.target.files[0];
     if (!file) return;
 
     try {
       setIsUploading(true);
+      // El prefijo temporal reduce colisiones y los espacios se normalizan para el path.
       const fileName = `${Date.now()}_${file.name.replace(/\s/g, "_")}`;
 
       const { error: uploadError } = await supabase.storage
@@ -87,20 +95,24 @@ export default function RichEditor({
         .from("story-attachments")
         .getPublicUrl(fileName);
 
+      // Conserva en el HTML la URL que después verá el usuario al abrir el contenido.
       const imgHtml = `<img src="${publicData.publicUrl}" alt="uploaded" style="max-width: 100%; height: auto; border-radius: 12px; margin: 16px 0; display: block;" />`;
       execCmd("insertHTML", imgHtml);
     } catch (error) {
       console.error("Error:", error);
       alert("Error al subir imagen.");
     } finally {
+      // Restablece el selector para permitir volver a elegir el mismo archivo.
       setIsUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
     }
   };
 
+  // La barra de herramientas opera sobre la selección; el área inferior conserva
+  // el HTML y notifica cada edición al padre.
   return (
     <div className="border border-gray-200 rounded-xl overflow-hidden bg-white focus-within:border-brand transition-colors relative z-10 shadow-sm">
-      {/* BARRA DE HERRAMIENTAS */}
+      {/* Acciones de formato y acceso al selector o al panel para enlazar imágenes. */}
       <div className="flex items-center justify-between p-1.5 border-b border-gray-100 bg-gray-50">
         <div className="flex items-center gap-1">
           <button
@@ -135,6 +147,7 @@ export default function RichEditor({
         </div>
 
         <div className="flex items-center gap-1">
+          {/* Input oculto: el botón visible lo activa programáticamente. */}
           <input
             type="file"
             ref={fileInputRef}
@@ -166,7 +179,7 @@ export default function RichEditor({
         </div>
       </div>
 
-      {/* INPUT URL EMERGENTE */}
+      {/* Panel temporal para pegar una URL; Enter y el botón confirman la inserción. */}
       {showUrlInput && (
         <div className="absolute top-10 right-2 z-20 bg-white border border-gray-200 shadow-xl rounded-xl p-2 flex items-center gap-2 animate-in slide-in-from-top-2">
           <input
@@ -193,18 +206,17 @@ export default function RichEditor({
         </div>
       )}
 
-      {/* ÁREA EDITABLE CORREGIDA */}
+      {/* contentEditable delega la edición al navegador; onInput sincroniza el HTML.
+          El efecto superior aplica cambios externos sin reemplazar el DOM en cada tecla. */}
       <div
         ref={editorRef}
         contentEditable
-        suppressContentEditableWarning={true} // Silencia advertencia de React
+        suppressContentEditableWarning={true} // React no controla directamente el DOM editable.
         onPaste={handlePaste}
         onInput={(e) => onChange(e.currentTarget.innerHTML)}
         className="p-4 outline-none text-sm font-sans text-gray-700 leading-loose overflow-y-auto prose prose-sm max-w-none prose-img:rounded-xl prose-img:shadow-sm"
         style={{ minHeight, maxHeight: "400px" }}
         placeholder={placeholder}
-      // NOTA: Ya no usamos dangerouslySetInnerHTML aquí,
-      // usamos el useEffect de arriba para controlar el contenido.
       />
     </div>
   );

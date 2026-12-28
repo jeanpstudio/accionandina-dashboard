@@ -37,7 +37,7 @@ export default function GlobalReport() {
   const [loading, setLoading] = useState(true);
   const [projects, setProjects] = useState([]);
 
-  // Filtros
+  // Filtros que se combinan para recalcular la vista y consultar sus datos.
   const [searchTerm, setSearchTerm] = useState("");
   const [filterStatus, setFilterStatus] = useState("activo");
   const [selectedSeason, setSelectedSeason] = useState("TODAS");
@@ -68,10 +68,12 @@ export default function GlobalReport() {
     },
   ];
 
+  // Al cambiar temporada, trimestre o modo se vuelve a cargar la base del reporte.
   useEffect(() => {
     fetchGlobalData();
   }, [selectedSeason, selectedPeriodIdx, viewMode]);
 
+  // Normaliza nombres para comparar meses y estados sin depender de mayúsculas.
   const normalize = (str) => (str ? str.toString().toLowerCase().trim() : "");
 
   const getMonthIndex = (name) => {
@@ -92,7 +94,8 @@ export default function GlobalReport() {
     return months.indexOf(normalize(name));
   };
 
-  // --- 1. CÁLCULO MATEMÁTICO DEL SCORE ---
+  // Cada mes pesa 1/duración de la temporada; fotos y posts aportan por igual,
+  // con un máximo de cumplimiento por rubro para que superar la meta no infle el score.
   const calculateScore = (reports, duration, targetPhotos, targetPosts) => {
     let accumulated = 0;
     const maxMonthWeight = 100 / (duration || 12);
@@ -112,7 +115,7 @@ export default function GlobalReport() {
     return parseFloat(accumulated.toFixed(1));
   };
 
-  // --- 2. PROCESAMIENTO DE DATOS ---
+  // Recupera los campos que alimentan métricas, filtros, salud de proyectos y exportación.
   async function fetchGlobalData() {
     setLoading(true);
     try {
@@ -139,11 +142,13 @@ export default function GlobalReport() {
     }
   }
 
+  // Enriquecer cada fila original con su configuración efectiva, métricas y estado visual.
   const processProject = (proj) => {
     const today = new Date();
     const currentYear = today.getFullYear();
 
-    // Determine the active season for configuration lookup
+    // Si se seleccionó una temporada, sus overrides gobiernan; "TODAS" usa
+    // la temporada del reporte más reciente disponible para resolver configuración.
     const seasonToUse = selectedSeason !== "TODAS" ? selectedSeason : (proj.monthly_reports?.[0]?.season_name || "");
     const config = getProjectConfigForSeason(proj, seasonToUse);
     const resolvedStatus = config?.status || proj.status || "activo";
@@ -152,7 +157,7 @@ export default function GlobalReport() {
     const resolvedPhotosTarget = config?.monthly_photos_target || 10;
     const resolvedPostsTarget = config?.monthly_posts_target || 4;
 
-    // 1. Filtrar reportes según vista y temporada seleccionada
+    // Primero limita por temporada y, en modo trimestral, por los meses del periodo.
     let relevantReports = proj.monthly_reports || [];
     if (selectedSeason !== "TODAS") {
       relevantReports = relevantReports.filter(
@@ -166,7 +171,7 @@ export default function GlobalReport() {
       );
     }
 
-    // 2. Ordenar reportes (Más reciente primero)
+    // Ordena por año y mes para identificar correctamente el último reporte.
     const sortedReports = [...relevantReports].sort((a, b) => {
       const dateA = new Date(
         parseInt(a.report_year),
@@ -182,7 +187,7 @@ export default function GlobalReport() {
     });
     const lastReport = sortedReports[0]; // Último reporte disponible
 
-    // 3. Cálculos de Cantidades
+    // Las cantidades agregadas usan el mismo conjunto de reportes ya filtrado.
     let totalPhotos = 0;
     let totalPosts = 0;
     let totalVideos = 0;
@@ -254,7 +259,7 @@ export default function GlobalReport() {
       }
     }
 
-    // --- ESTADO DE SALUD ---
+    // Compara avance real y esperado; el periodo inicial tiene margen de inmunidad.
     let healthStatus = "OK";
     let healthColor = "text-emerald-600 bg-emerald-50 border-emerald-200";
     let progressBarColor = "bg-emerald-500";
@@ -279,7 +284,7 @@ export default function GlobalReport() {
       }
     }
 
-    // --- VIDEOS ---
+    // Calcula los hitos de video alcanzados a la fecha y compara entregas acumuladas.
     let expectedVideos = 0;
     if (today > new Date(`${currentYear}-07-31`)) expectedVideos = 1;
     if (today > new Date(`${currentYear}-10-31`)) expectedVideos = 2;
@@ -307,7 +312,7 @@ export default function GlobalReport() {
     };
   };
 
-  // --- FILTRADO ---
+  // Filtros finales de estado y texto se aplican después de enriquecer cada proyecto.
   const filteredProjects = projects.filter((p) => {
     const matchesStatus =
       filterStatus === "todos" ? true : p.status?.toLowerCase() === "activo";
@@ -326,7 +331,7 @@ export default function GlobalReport() {
     0,
   );
 
-  // --- EXPORTAR ---
+  // La hoja exportada refleja los mismos proyectos visibles tras los filtros.
   const handleExport = () => {
     const dataToExport = filteredProjects.map((p) => ({
       Socio: p.partners?.name,

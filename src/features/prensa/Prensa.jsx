@@ -68,9 +68,11 @@ export default function Prensa() {
   const [showClipForm, setShowClipForm] = useState(false);
 
   useEffect(() => {
+    // Carga permisos y registros al entrar; ambas listas alimentan el panel de prensa.
     fetchData();
   }, []);
 
+  // Consulta el permiso de edición y luego obtiene menciones externas y notas propias.
   async function fetchData() {
     setLoading(true);
 
@@ -120,6 +122,7 @@ export default function Prensa() {
   }
 
   // --- LÓGICA EDITOR DE NOTAS (BLINDADA) ---
+  // Sube la portada al bucket de prensa y guarda su URL pública en el borrador local.
   const handleImageUpload = async (e) => {
     if (isReadOnly) return; // CANDADO
     const file = e.target.files[0];
@@ -146,11 +149,13 @@ export default function Prensa() {
     }
   };
 
+  // Desvincula la portada del borrador; no borra el archivo ya subido al Storage.
   const removeImage = () => {
     if (isReadOnly) return; // CANDADO
     setDraftForm((prev) => ({ ...prev, cover_image_url: "" }));
   };
 
+  // Guarda como borrador o publica la nota; editingId decide entre insertar y actualizar.
   const saveRelease = async (isFinalPublish = false) => {
     if (isReadOnly) return; // CANDADO
     if (!draftForm.title) return alert("El título es obligatorio");
@@ -182,6 +187,7 @@ export default function Prensa() {
     }
   };
 
+  // Copia la nota seleccionada al formulario para continuar editándola.
   const loadDraft = (note) => {
     setEditingId(note.id);
     setDraftForm({
@@ -193,6 +199,7 @@ export default function Prensa() {
     });
   };
 
+  // Inicia un formulario vacío y limpia la selección de nota existente.
   const resetEditor = () => {
     setEditingId(null);
     setDraftForm({
@@ -204,6 +211,7 @@ export default function Prensa() {
     });
   };
 
+  // Elimina una nota tras confirmación y limpia el editor si era la nota abierta.
   const deleteRelease = async (id, e) => {
     e.stopPropagation();
     if (isReadOnly) return; // CANDADO
@@ -215,6 +223,7 @@ export default function Prensa() {
   };
 
   // --- LÓGICA CLIPPER (BLINDADA) ---
+  // Registra una mención publicada por un medio externo, independiente de las notas propias.
   const saveClipping = async () => {
     if (isReadOnly) return; // CANDADO
     if (!clipForm.title || !clipForm.url)
@@ -234,6 +243,7 @@ export default function Prensa() {
     }
   };
 
+  // Elimina el clipping y actualiza la lista del tablero.
   const deleteClipping = async (id) => {
     if (isReadOnly) return; // CANDADO
     if (confirm("¿Eliminar este artículo?")) {
@@ -242,6 +252,7 @@ export default function Prensa() {
     }
   };
 
+  // Los indicadores cuentan clippings más notas publicadas; borradores se muestran aparte.
   const totalImpact =
     clippings.length + releases.filter((r) => r.is_published).length;
   const draftCount = releases.filter((r) => !r.is_published).length;
@@ -309,7 +320,7 @@ export default function Prensa() {
       </div>
 
       <div className="flex flex-1 overflow-hidden p-8 gap-8">
-        {/* COLUMNA IZQUIERDA: CLIPPER */}
+        {/* Columna de clipping: registra y lista cobertura de medios externos. */}
         <div className="w-1/3 flex flex-col gap-6">
           <div className="bg-white p-6 rounded-[32px] border border-gray-100 shadow-sm">
             <div className="flex justify-between items-center mb-4">
@@ -416,7 +427,7 @@ export default function Prensa() {
           </div>
         </div>
 
-        {/* COLUMNA DERECHA: EDITOR */}
+        {/* Columna editorial: gestiona borradores y notas de prensa publicadas. */}
         <div className="flex-1 flex flex-col bg-white rounded-[40px] border border-gray-100 shadow-xl overflow-hidden">
           <div className="px-8 py-5 border-b border-gray-100 bg-gray-50/50 flex justify-between items-center">
             <div className="flex items-center gap-3">
@@ -458,7 +469,7 @@ export default function Prensa() {
           </div>
 
           <div className="flex flex-1 overflow-hidden">
-            {/* LISTA DE NOTAS */}
+            {/* Seleccionar una nota carga su contenido en el editor de la derecha. */}
             <div className="w-64 bg-gray-50 border-r border-gray-100 overflow-y-auto custom-scrollbar p-4 space-y-2">
               <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-2 pl-2">
                 Mis Notas
@@ -496,7 +507,7 @@ export default function Prensa() {
               ))}
             </div>
 
-            {/* AREA DE EDICIÓN */}
+            {/* Formulario controlado para portada, titular, bajada y cuerpo de la nota. */}
             <div className="flex-1 overflow-y-auto custom-scrollbar p-8">
               <div className="max-w-3xl mx-auto space-y-6">
                 {/* PORTADA */}

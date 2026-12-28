@@ -4,15 +4,14 @@
  * Herramienta de composición para publicaciones en redes sociales (enfocado en Instagram/Facebook).
  * 
  * FUNCIONALIDADES:
- * 1. REDACCIÓN: Campo de texto para el 'copy' con contador de contexto (visual).
+ * 1. REDACCIÓN: Campo de texto para el copy de la publicación.
  * 2. HASHTAGS: Input especializado para etiquetas sociales.
  * 3. MOCKUP DINÁMICO: Previsualización en tiempo real de cómo se vería el post en un dispositivo móvil.
  */
 import { Hash, Camera } from "lucide-react";
 
 export default function SocialModule({ data, onUpdate }) {
-  // data espera: { copy: "", hashtags: "", image_url: "" }
-
+  // Cada campo actualiza el borrador del padre; el mockup refleja esos valores al instante.
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-6 animate-in fade-in">
       <div className="space-y-4">
@@ -56,7 +55,7 @@ export default function SocialModule({ data, onUpdate }) {
         </div>
       </div>
 
-      {/* MOCKUP TELEFONO */}
+      {/* Previsualización ilustrativa: combina imagen, copy y hashtags en formato móvil. */}
       <div className="flex justify-center">
         <div className="w-60 bg-white border border-gray-200 rounded-[24px] shadow-xl overflow-hidden flex flex-col scale-90 md:scale-100 origin-top">
           <div className="bg-gray-50 p-3 border-b border-gray-100 flex items-center gap-2">

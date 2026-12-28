@@ -14,6 +14,7 @@
  * 
  * SEGURIDAD:
  * - Implementa RBAC para diferenciar entre editores de actas y consultores (Read-Only).
+ * - Este componente está implementado, pero actualmente no tiene una ruta en App.jsx.
  */
 import { useState, useEffect, useRef } from "react";
 import { supabase } from "../../app/supabase";
@@ -43,7 +44,7 @@ import {
 export default function MeetingsDashboard() {
   const { user } = useAuth();
 
-  // --- ESTADOS ---
+  // Reuniones y socios cargados desde Supabase, junto con el estado de carga.
   const [meetings, setMeetings] = useState([]);
   const [partners, setPartners] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -53,15 +54,15 @@ export default function MeetingsDashboard() {
 
   const sliderRef = useRef(null);
 
-  // UI
+  // Estado del panel seleccionado y del mes que se usa en el resumen estadístico.
   const [selectedMeetingId, setSelectedMeetingId] = useState(null);
   const [isEditing, setIsEditing] = useState(false);
   const [currentMonth, setCurrentMonth] = useState(new Date());
 
-  // Formulario
+  // Borrador completo de reunión, separado de los registros mostrados en el slider.
   const [formData, setFormData] = useState(initialFormState());
 
-  // Inputs Temporales
+  // Valores temporales para construir un participante antes de añadirlo al borrador.
   const [tempType, setTempType] = useState("PARTNER");
   const [tempPartnerId, setTempPartnerId] = useState("");
   const [tempName, setTempName] = useState("");
@@ -82,9 +83,11 @@ export default function MeetingsDashboard() {
   }
 
   useEffect(() => {
+    // Al cambiar el mes se renueva el permiso y se vuelve a cargar la lista.
     fetchDataAndPermissions();
   }, [currentMonth]);
 
+  // Consulta permiso, reuniones ordenadas por fecha y catálogo de socios.
   async function fetchDataAndPermissions() {
     setLoading(true);
 
@@ -126,6 +129,7 @@ export default function MeetingsDashboard() {
     setLoading(false);
   }
 
+  // Desplaza horizontalmente el carrusel de reuniones sin cambiar la selección.
   const scrollSlider = (direction) => {
     if (sliderRef.current) {
       const { current } = sliderRef;
@@ -137,6 +141,7 @@ export default function MeetingsDashboard() {
     }
   };
 
+  // Convierte el socio elegido o el nombre libre en una entrada de participantes_list.
   const addParticipant = () => {
     if (isReadOnly) return;
     let newPart = null;
@@ -160,6 +165,7 @@ export default function MeetingsDashboard() {
     setTempName("");
   };
 
+  // Quita participantes por nombre y evita cambiar la lista persistida hasta guardar.
   const removeParticipant = (name) => {
     if (isReadOnly) return;
     setFormData({
@@ -170,6 +176,7 @@ export default function MeetingsDashboard() {
     });
   };
 
+  // Carga la reunión en el formulario; volver a seleccionar la misma tarjeta cierra el panel.
   const handleSelectMeeting = (meeting) => {
     if (selectedMeetingId === meeting.id) {
       handleClosePanel();
@@ -185,6 +192,7 @@ export default function MeetingsDashboard() {
     setIsEditing(false);
   };
 
+  // Abre un registro nuevo en modo edición, si el perfil puede modificar reuniones.
   const handleCreateNew = () => {
     if (isReadOnly) return;
     setSelectedMeetingId("NEW");
@@ -192,30 +200,33 @@ export default function MeetingsDashboard() {
     setIsEditing(true);
   };
 
+  // Descarta el borrador abierto y vuelve al resumen del mes.
   const handleClosePanel = () => {
     setSelectedMeetingId(null);
     setFormData(initialFormState());
     setIsEditing(false);
   };
 
+  // Actualiza el borrador controlado sin persistir hasta que se pulse Guardar.
   const liveUpdate = (field, value) => {
     if (isReadOnly) return;
     setFormData((prev) => ({ ...prev, [field]: value }));
   };
 
+  // Convierte una fecha de reunión a la clave YYYY-MM usada por personal_tasks.
   const getMonthKey = (dateStr) => {
     const d = new Date(dateStr);
     return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
   };
 
+  // Calcula la semana simple del mes para ubicar la tarea espejo en el plan personal.
   const getTargetWeek = (dateStr) => {
     const d = new Date(dateStr);
     return Math.ceil(d.getUTCDate() / 7);
   };
 
-  // --- FUNCIÓN GUARDAR REPARADA Y ASYNC ---
+  // Persiste la reunión y crea/actualiza la tarea de seguimiento personal del usuario.
   const handleSave = async () => {
-    // <--- AQUÍ ESTABA EL ERROR (Faltaba async)
     if (isReadOnly) return;
     if (!formData.title || !formData.date)
       return alert("Título y Fecha obligatorios");
@@ -268,10 +279,10 @@ export default function MeetingsDashboard() {
             start_date: formData.date,
             due_date: formData.date,
           };
-          // AQUÍ DABA EL ERROR SI LA FUNCIÓN NO ERA ASYNC
+          // La tarea espejo se inserta después de guardar la reunión.
           await supabase.from("personal_tasks").insert([taskPayload]);
         } else {
-          // Actualización espejo
+          // Busca tareas por el título de la reunión para actualizar su estado y fecha.
           const { data: matchingTasks } = await supabase
             .from("personal_tasks")
             .select("id")
@@ -299,6 +310,7 @@ export default function MeetingsDashboard() {
     }
   };
 
+  // Elimina la reunión y, cuando existe, la tarea personal asociada por título.
   const handleDelete = async () => {
     if (isReadOnly) return;
     if (!confirm("¿Seguro que quieres borrar esta reunión?")) return;
@@ -330,6 +342,7 @@ export default function MeetingsDashboard() {
     fetchDataAndPermissions();
   };
 
+  // Resume las reuniones del mes seleccionado en cantidad, horas y tipo de contraparte.
   const getMonthlyStats = () => {
     const monthKey = `${currentMonth.getFullYear()}-${String(currentMonth.getMonth() + 1).padStart(2, "0")}`;
     const monthMeetings = meetings.filter((m) => m.date.startsWith(monthKey));
@@ -348,6 +361,7 @@ export default function MeetingsDashboard() {
   };
   const stats = getMonthlyStats();
 
+  // Asigna estilos a cada estado para identificarlo en las tarjetas.
   const getStatusColor = (status) => {
     if (status === "PROGRAMADA")
       return "bg-blue-50 text-blue-600 border-blue-200";
@@ -356,6 +370,7 @@ export default function MeetingsDashboard() {
     return "bg-red-50 text-red-600 border-red-200";
   };
 
+  // Selecciona un icono para cada tipo de participante.
   const getTypeIcon = (type) => {
     if (type === "PARTNER") return <Users size={12} />;
     if (type === "DONOR") return <Heart size={12} />;
@@ -372,7 +387,7 @@ export default function MeetingsDashboard() {
 
   return (
     <div className="flex-1 flex flex-col bg-gray-50/30 overflow-hidden font-sans min-h-0">
-      {/* HEADER */}
+      {/* Título, permiso visible y acceso a la creación de reuniones. */}
       <div className="px-4 sm:px-8 py-3 sm:py-5 flex flex-col sm:flex-row justify-between items-start sm:items-end bg-white/80 backdrop-blur-sm border-b border-gray-100 shrink-0 gap-4">
         <div>
           <h1 className="text-2xl sm:text-3xl font-black text-gray-900 uppercase tracking-tighter leading-none flex items-center gap-3">
@@ -397,7 +412,7 @@ export default function MeetingsDashboard() {
         )}
       </div>
 
-      {/* SLIDER */}
+      {/* Carrusel de reuniones que abre el detalle al seleccionar una tarjeta. */}
       <div className="h-auto md:h-[220px] border-b border-gray-200 bg-gray-50/30 flex flex-col shrink-0 relative group/slider">
         <button
           onClick={() => scrollSlider("left")}
@@ -503,7 +518,7 @@ export default function MeetingsDashboard() {
         </div>
       </div>
 
-      {/* PANEL GESTIÓN */}
+      {/* Muestra resumen mensual o editor/detalle según exista una reunión seleccionada. */}
       <div className="flex-1 bg-white overflow-hidden flex flex-col relative z-10 shadow-[0_-10px_40px_rgba(0,0,0,0.05)] border-t border-gray-100">
         {!selectedMeetingId ? (
           <div className="flex-1 flex items-center justify-center p-12 bg-gray-50/30">
@@ -590,7 +605,7 @@ export default function MeetingsDashboard() {
           </div>
         ) : (
           <div className="flex flex-col h-full animate-in slide-in-from-bottom-6 duration-500">
-            {/* TOOLBAR */}
+            {/* Título y acciones del registro: editar, borrar y cerrar el panel. */}
             <div className="px-8 py-4 border-b border-gray-100 flex justify-between items-center bg-white shadow-sm z-20">
               <div className="flex items-center gap-4">
                 <div className="bg-gray-100 p-2 rounded-xl text-gray-500">
@@ -656,10 +671,10 @@ export default function MeetingsDashboard() {
               </div>
             </div>
 
-            {/* CONTENIDO */}
+            {/* Formulario y acta, organizados en columnas para edición o lectura. */}
             <div className="flex-1 overflow-y-auto bg-gray-50/30 p-8 custom-scrollbar">
               <div className="max-w-6xl mx-auto grid grid-cols-12 gap-8">
-                {/* COLUMNA IZQUIERDA */}
+                {/* Participantes, fecha, duración, plataforma, estado y enlace de reunión. */}
                 <div className="col-span-12 md:col-span-4 space-y-6">
                   <div className="bg-white p-6 rounded-[32px] border border-gray-100 shadow-sm space-y-4">
                     {isEditing ? (
@@ -891,7 +906,7 @@ export default function MeetingsDashboard() {
                   </div>
                 </div>
 
-                {/* COLUMNA DERECHA: DOCUMENTACIÓN */}
+                {/* Agenda previa y acuerdos posteriores, editables junto con la ficha. */}
                 <div className="col-span-12 md:col-span-8 space-y-6">
                   <div className="bg-white p-8 rounded-[32px] border border-gray-100 shadow-sm h-full flex flex-col">
                     {/* AGENDA */}

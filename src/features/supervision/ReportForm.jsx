@@ -136,7 +136,8 @@ export default function ReportForm({ isViewMode = false }) {
   // Dinámico: usa effectiveVideoMonths que se carga desde la temporada o el override del proyecto
   const isVideoMonth = effectiveVideoMonths.includes(formData?.report_month);
 
-  // Calcula el estado de alerta de una campaña en el mes actual del reporte
+  // Compara el mes del reporte con la ventana de la campaña: antes de iniciar
+  // no alerta, dentro de plazo avisa y en el mes final o posterior marca vencimiento.
   const getCampaignAlert = (campaign) => {
     if (!formData.report_month) return null;
     const mIdx = months.indexOf(formData.report_month);
@@ -149,11 +150,14 @@ export default function ReportForm({ isViewMode = false }) {
     return null;
   };
 
+  // Orden canónico usado para avanzar meses y traducir nombres a índices.
   const months = [
     "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
     "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre",
   ];
 
+  // Devuelve el número ordinal del mes respecto al inicio configurado del proyecto.
+  // UTC evita que el huso horario desplace fechas guardadas en la base de datos.
   const getMonthNumber = (reportMonth, reportYear) => {
     const config = getProjectConfigForSeason(project, formData.season_name);
     const resolvedStart = config?.start_date || project?.start_date;
@@ -176,12 +180,14 @@ export default function ReportForm({ isViewMode = false }) {
     return [];
   };
 
-  // Carga inicial de datos
+  // El ID de reporte decide si se precarga el formulario desde un reporte existente
+  // o si se prepara uno nuevo heredando lo permitido de la misma temporada.
   useEffect(() => {
     if (isEditing) fetchReportForEdit();
     else fetchInitialDataForNew();
   }, [projectId, reportId]);
 
+  // Reúne temporadas reales disponibles para el selector del formulario.
   useEffect(() => {
     loadAvailableSeasons();
   }, [projectId]);
@@ -192,6 +198,7 @@ export default function ReportForm({ isViewMode = false }) {
     if (!milkywireFeatureEnabled) setIsMilkyMonth(false);
   }, [milkywireFeatureEnabled]);
 
+  // Combina temporadas registradas en campañas, cronogramas y reportes del proyecto.
   async function loadAvailableSeasons() {
     const bag = new Set();
     try {
@@ -221,7 +228,8 @@ export default function ReportForm({ isViewMode = false }) {
     return seasons;
   }
 
-  // Sincronización Global: Cuando cambia el mes o temporada, re-calculamos si toca Milkywire o qué campañas mostrar.
+  // Cuando cambia temporada, mes, socio o el interruptor, vuelve a resolver campañas,
+  // reglas de entrega y asignación Milkywire para el reporte en edición.
   useEffect(() => {
     if (formData.season_name && project?.partners?.id) {
       loadGlobalSettings(formData.season_name, project.partners.id, formData.report_month);
@@ -298,8 +306,8 @@ export default function ReportForm({ isViewMode = false }) {
   }
 
   /**
-   * fetchInitialDataForNew: "Smart Creation"
-   * Busca el último reporte cronológico de este proyecto para autopoblar el nuevo.
+   * Prepara un reporte nuevo: selecciona la temporada vigente y hereda los datos
+   * reutilizables del último reporte de esa misma temporada, nunca de otra.
    */
   async function fetchInitialDataForNew() {
     setLoading(true);
@@ -328,8 +336,8 @@ export default function ReportForm({ isViewMode = false }) {
         await loadGlobalSettings(targetSeason, projData.partners.id, "");
       }
 
-      // Obtenemos el último reporte de la MISMA temporada activa para heredar configuraciones
-      // (Si es una temporada nueva, el último reporte de otra temporada no debe heredarse)
+      // Solo un reporte de la misma temporada sirve como punto de partida; así una
+      // temporada nueva no arrastra entregables ni métricas del ciclo anterior.
       const { data: reports } = await supabase
         .from("monthly_reports")
         .select("*")
@@ -342,7 +350,8 @@ export default function ReportForm({ isViewMode = false }) {
         const last = reports[0];
         const lastMonthIndex = months.indexOf(last.report_month);
 
-        // Herencia de datos de la misma temporada: siguiente mes cronológico
+        // Avanza al mes siguiente y conserva datos acumulables o de referencia;
+        // los comentarios de cierre se reinician para que se redacten de nuevo.
         setFormData((prev) => ({
           ...prev,
           season_name: targetSeason,
@@ -384,7 +393,8 @@ export default function ReportForm({ isViewMode = false }) {
             const mIdx = dateObj.getMonth();
             initMonth = months[mIdx];
             
-            // Ajustar el año del primer reporte para que coincida con la temporada elegida (ej: "2026-2027")
+            // Una temporada que cruza años asigna enero-marzo al año final
+            // y abril-diciembre al año inicial, según las reglas actuales del proyecto.
             if (fallback && /^\d{4}-\d{4}$/.test(fallback)) {
               const [yearStartStr, yearEndStr] = fallback.split("-");
               const yearStart = parseInt(yearStartStr);
@@ -417,7 +427,8 @@ export default function ReportForm({ isViewMode = false }) {
   }
 
   /**
-   * Carga un reporte existente para su edición.
+   * Carga proyecto y reporte existentes, normaliza sus arrays JSONB y reconstruye
+   * los indicadores de "sin entrega" a partir de las justificaciones guardadas.
    */
   async function fetchReportForEdit() {
     setLoading(true);
@@ -487,6 +498,8 @@ export default function ReportForm({ isViewMode = false }) {
     }
   };
 
+  // Añade una campaña, video o material Milkywire desde su buffer temporal;
+  // cada entrada recibe fecha y reinicia el buffer para la siguiente captura.
   const addItem = (type, tempValue, setTempFn, mainField) => {
     if (!tempValue[mainField]?.trim()) return;
     const newItem = { 

@@ -35,6 +35,7 @@ import {
 } from "lucide-react";
 
 export default function Sidebar() {
+  // Autenticación identifica a la persona; LayoutContext controla la presentación.
   const { user, signOut } = useAuth();
   const location = useLocation();
   const {
@@ -48,12 +49,14 @@ export default function Sidebar() {
 
   const [profile, setProfile] = useState(null);
 
+  // El perfil se consulta cuando cambia el usuario para cargar rol y permisos.
   useEffect(() => {
     if (user) {
       fetchProfile();
     }
   }, [user]);
 
+  // Obtiene el perfil asociado al ID de Auth; los permisos se leen desde sus columnas.
   async function fetchProfile() {
     try {
       const { data } = await supabase
@@ -70,18 +73,21 @@ export default function Sidebar() {
     }
   }
 
+  // Un perfil aún no cargado no recibe opciones; el rol administrador las habilita.
   const canView = (permissionColumn) => {
     if (!profile) return false;
     if (profile.role === "admin") return true;
     return profile[permissionColumn] === true;
   };
 
+  // En pantallas con drawer, elegir una ruta también cierra el menú superpuesto.
   const handleLinkClick = () => {
     if (isDrawerMode || !isSidebarPinned) {
       closeSidebar();
     }
   };
 
+  // Mantiene el estilo base común y resalta únicamente la ruta exacta activa.
   const getLinkClass = (path) => {
     const baseStyle =
       "flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 font-medium text-sm";
@@ -91,9 +97,10 @@ export default function Sidebar() {
     return `${baseStyle} text-green-300/70 hover:bg-white/5 hover:text-white border-l-4 border-transparent`;
   };
 
-  // Determinar si el sidebar debe estar visible en la pantalla
+  // El menú aparece si está fijado o si el usuario abrió temporalmente el drawer.
   const isVisible = isSidebarPinned || isSidebarOpen;
 
+  // La capa oscura y el panel se renderizan juntos para que el clic exterior cierre el drawer.
   return (
     <>
       {/* Overlay Backdrop cuando actúa como Drawer flotante */}
@@ -110,7 +117,7 @@ export default function Sidebar() {
           isVisible ? "translate-x-0" : "-translate-x-full pointer-events-none"
         }`}
       >
-        {/* 1. HEADER DEL MENÚ */}
+        {/* Identidad de la aplicación, cuenta actual y control para cerrar/colapsar. */}
         <div className="p-5 border-b border-green-800/50 bg-black/20 relative shrink-0">
           {/* Botón de cierre en modo drawer */}
           {(isDrawerMode || !isSidebarPinned) ? (
@@ -173,7 +180,7 @@ export default function Sidebar() {
           )}
         </div>
 
-        {/* 2. MENÚ DE NAVEGACIÓN */}
+        {/* Cada enlace se filtra por permiso; el contenido principal sigue protegido por rutas. */}
         <nav className="flex-1 p-3 space-y-1 overflow-y-auto custom-scrollbar">
           {/* SECCIÓN: GESTIÓN */}
           {(canView("perm_summary") ||
@@ -298,7 +305,7 @@ export default function Sidebar() {
           )}
         </nav>
 
-        {/* 3. FOOTER */}
+        {/* Acciones persistentes: colapsar el panel en escritorio y cerrar sesión. */}
         <div className="p-3 border-t border-green-800/50 bg-black/20 flex flex-col gap-2 shrink-0">
           {!isDrawerMode && isSidebarPinned && (
             <button

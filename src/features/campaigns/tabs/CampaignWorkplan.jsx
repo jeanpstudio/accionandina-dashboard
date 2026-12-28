@@ -49,7 +49,8 @@ import {
 import { supabase } from "../../../app/supabase";
 import RichEditor from "../../../components/RichEditor";
 
-// --- HELPER: PREVIEW ---
+// Selecciona una vista previa según el tipo de URL; los enlaces no reconocidos
+// conservan una salida para abrirse fuera del panel.
 const getPreviewContent = (url) => {
   if (!url) return null;
   if (url.match(/\.(jpeg|jpg|gif|png|webp|svg)$/i))
@@ -108,7 +109,7 @@ const getPreviewContent = (url) => {
   );
 };
 
-// --- COMPONENTE INPUT HÍBRIDO ---
+// Campo reutilizable que admite URL escrita o carga directa de archivo a Storage.
 const UnifiedMediaInput = ({
   url,
   onChange,
@@ -119,6 +120,7 @@ const UnifiedMediaInput = ({
   const fileInputRef = useRef(null);
   const [isUploading, setIsUploading] = useState(false);
 
+  // Sube imágenes, videos o PDF al bucket compartido y notifica la URL al editor.
   const handleFileUpload = async (e) => {
     const file = e.target.files[0];
     if (!file) return;
@@ -140,6 +142,7 @@ const UnifiedMediaInput = ({
     }
   };
 
+  // En lectura se presenta un enlace (o estado vacío), nunca controles de carga.
   if (isReadOnly) {
     if (!url)
       return (
@@ -206,22 +209,25 @@ export default function CampaignWorkplan({
   isReadOnly,
   partners,
 }) {
+  // Borradores locales para crear fases, tareas y elementos de shotlist.
   const [newPhaseName, setNewPhaseName] = useState("");
   const [newTaskTitle, setNewTaskTitle] = useState("");
   const [newTaskPhase, setNewTaskPhase] = useState("");
   const [editingTask, setEditingTask] = useState(null);
 
-  // Estado local para agregar items a la Shotlist
+  // El editor de tarea puede tener una lista de tomas que se modifica antes de guardar.
   const [newShotDesc, setNewShotDesc] = useState("");
   const [newShotAssignee, setNewShotAssignee] = useState("");
 
-  // --- LOGICA ---
+  // Operaciones sobre fases y tareas: cada cambio se envía al padre con liveUpdate.
+  // Crea una fase nueva sin tareas y agrega su registro al modelo de campaña.
   const addPhase = () => {
     if (isReadOnly || !newPhaseName.trim()) return;
     const newPhase = { id: Date.now().toString(), name: newPhaseName };
     liveUpdate("phases", [...formData.phases, newPhase]);
     setNewPhaseName("");
   };
+  // Elimina la fase confirmada; las tareas asociadas no se borran desde aquí.
   const deletePhase = (phaseId) => {
     if (!isReadOnly && confirm("¿Borrar fase?"))
       liveUpdate(
@@ -229,6 +235,7 @@ export default function CampaignWorkplan({
         formData.phases.filter((p) => p.id !== phaseId),
       );
   };
+  // Crea una tarea CONTENT con campos iniciales y abre enseguida su editor.
   const addTask = (phaseId) => {
     if (isReadOnly || !newTaskTitle.trim()) return;
     const task = {
@@ -245,8 +252,10 @@ export default function CampaignWorkplan({
     setNewTaskTitle("");
     setTimeout(() => setEditingTask(task), 50);
   };
+  // Actualiza el borrador local de la tarea abierta, sin persistir hasta guardar.
   const updateEditingTask = (field, value) =>
     setEditingTask((prev) => ({ ...prev, [field]: value }));
+  // Confirma el borrador de edición reemplazando solo la tarea que se abrió.
   const saveTaskDetails = () => {
     const updatedTasks = formData.tasks.map((t) =>
       t.id === editingTask.id ? editingTask : t,
@@ -254,6 +263,7 @@ export default function CampaignWorkplan({
     liveUpdate("tasks", updatedTasks);
     setEditingTask(null);
   };
+  // Elimina la tarea confirmada y cierra su editor si era la tarea abierta.
   const deleteTask = (taskId) => {
     if (isReadOnly || !confirm("¿Borrar tarea?")) return;
     liveUpdate(
@@ -262,6 +272,7 @@ export default function CampaignWorkplan({
     );
     if (editingTask?.id === taskId) setEditingTask(null);
   };
+  // Marca o desmarca una tarea sin cambiar sus datos de asignación o planificación.
   const toggleTaskStatus = (taskId) => {
     liveUpdate(
       "tasks",
@@ -270,6 +281,7 @@ export default function CampaignWorkplan({
       ),
     );
   };
+  // El drag-and-drop cambia phase_id y mantiene intactos los demás campos de tarea.
   const handleDropTaskToPhase = (e, targetPhaseId) => {
     e.preventDefault();
     const taskId = e.dataTransfer.getData("taskId");
@@ -282,6 +294,7 @@ export default function CampaignWorkplan({
     );
   };
 
+  // Admite tanto el formato histórico de una sola plataforma como el arreglo actual.
   const togglePlatform = (p) => {
     const current = Array.isArray(editingTask.platform)
       ? editingTask.platform
@@ -294,7 +307,7 @@ export default function CampaignWorkplan({
     updateEditingTask("platform", updated);
   };
 
-  // --- LOGICA SHOTLIST ---
+  // Shotlist: lista de tomas/subtareas que se guarda dentro de la tarea en edición.
   const addShot = () => {
     if (!newShotDesc.trim()) return;
     const currentShots = editingTask.shot_list || [];
@@ -305,13 +318,14 @@ export default function CampaignWorkplan({
     setNewShotDesc("");
     setNewShotAssignee("");
   };
+  // Quita una toma de la shotlist del borrador actual.
   const removeShot = (id) =>
     updateEditingTask(
       "shot_list",
       (editingTask.shot_list || []).filter((s) => s.id !== id),
     );
 
-  // --- LOGICA DELIVERY TRACKING ---
+  // Seguimiento de entrega por socio; cada socio conserva estados uploaded/reviewed.
   const toggleDeliveryStatus = (partnerId, field) => {
     // field = 'uploaded' | 'reviewed'
     const currentTracking = editingTask.delivery_tracking || {};
@@ -327,6 +341,7 @@ export default function CampaignWorkplan({
     updateEditingTask("delivery_tracking", newStatus);
   };
 
+  // El tipo de tarea define un color de borde común a tarjetas y listas.
   const getTaskColor = (type) => {
     switch (type) {
       case "MEETING":
@@ -340,6 +355,7 @@ export default function CampaignWorkplan({
     }
   };
 
+  // Pareja visual del color: asigna un icono semántico según la clase de trabajo.
   const getTaskTypeIcon = (type) => {
     switch (type) {
       case "MEETING":
@@ -353,12 +369,14 @@ export default function CampaignWorkplan({
     }
   };
 
+  // Convierte fechas almacenadas a una etiqueta corta para las tarjetas.
   const formatDate = (dateStr) => {
     if (!dateStr) return null;
     const date = new Date(dateStr);
     return date.toLocaleDateString("es-ES", { day: "numeric", month: "short" });
   };
 
+  // Considera vencida una fecha solo después de terminar su día local.
   const isOverdue = (dateStr) => {
     if (!dateStr) return false;
     const today = new Date();
@@ -368,6 +386,7 @@ export default function CampaignWorkplan({
     return d < today;
   };
 
+  // Traduce IDs de asignación a nombres, incluyendo el equipo interno.
   const getPartnerName = (id) => {
     if (id === "INTERNAL_AA") return "Acción Andina";
     return partners.find((p) => p.id === id)?.name || "Socio";
@@ -375,7 +394,7 @@ export default function CampaignWorkplan({
 
   return (
     <div className="space-y-10 animate-in fade-in slide-in-from-bottom-4">
-      {/* HEADER: FECHAS GLOBALES */}
+      {/* Fechas generales de campaña y acciones para organizar el plan de trabajo. */}
       <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6">
         <div className="flex flex-col sm:flex-row gap-6 sm:gap-8 w-full sm:w-auto">
           <div className="space-y-1">
@@ -406,7 +425,7 @@ export default function CampaignWorkplan({
         </div>
       </div>
 
-      {/* FASES */}
+      {/* Fases agrupan entregables; sus columnas reciben tareas arrastradas entre sí. */}
       <div>
         <div className="flex flex-col md:flex-row md:items-center justify-between mb-8 gap-4">
           <h3 className="text-2xl font-black text-gray-900 uppercase tracking-tight">
@@ -646,7 +665,7 @@ export default function CampaignWorkplan({
         </div>
       </div>
 
-      {/* --- MODAL EDICIÓN MEJORADO --- */}
+      {/* Editor de la tarea seleccionada: contenido, revisión, gestión y reunión. */}
       {editingTask && (
         <div className="fixed inset-0 bg-gray-900/60 backdrop-blur-md z-[60] flex items-center justify-center p-4 md:p-6 animate-in zoom-in-95">
           <div className="bg-white rounded-[32px] md:rounded-[40px] shadow-2xl p-4 md:p-8 max-w-7xl w-full h-full sm:h-[90vh] flex flex-col">
@@ -704,7 +723,7 @@ export default function CampaignWorkplan({
             {/* Cuerpo del Modal */}
             <div className="flex-1 grid grid-cols-12 gap-8 overflow-hidden">
               <div className="col-span-8 h-full overflow-y-auto custom-scrollbar pr-2 flex flex-col">
-                {/* A. VISTA "CONTENT" (Social Media) */}
+                {/* Contenido editorial: plataformas, copy, recursos y shotlist de la pieza. */}
                 {(!editingTask.task_type ||
                   editingTask.task_type === "CONTENT") && (
                     <div className="flex flex-col h-full gap-6">
@@ -850,7 +869,7 @@ export default function CampaignWorkplan({
                     </div>
                   )}
 
-                {/* B. VISTA "REVIEW" */}
+                {/* Revisión centraliza instrucciones/estado para aprobar una entrega. */}
                 {editingTask.task_type === "REVIEW" && (
                   <div className="flex flex-col h-full gap-4">
                     <div className="bg-gray-100 rounded-3xl border border-gray-200 overflow-hidden shadow-inner flex-1 min-h-[500px] relative">
@@ -868,7 +887,7 @@ export default function CampaignWorkplan({
                   </div>
                 )}
 
-                {/* C. VISTA "MANAGEMENT" (ENVÍO DE MATERIAL - MEJORADO) */}
+                {/* Gestión controla instrucciones y seguimiento de materiales por socio. */}
                 {editingTask.task_type === "MANAGEMENT" && (
                   <div className="flex flex-col h-full gap-6">
                     {/* 1. SECCIÓN INSTRUCCIONES CON MODOS */}
@@ -1001,7 +1020,7 @@ export default function CampaignWorkplan({
                       </div>
                     </div>
 
-                    {/* 2. SECCIÓN CHECKLIST DE ENTREGA (NUEVO) */}
+                    {/* Checklist individual de material subido y revisado por cada socio. */}
                     <div className="bg-gray-50 p-6 rounded-3xl border border-gray-200">
                       <h4 className="text-xs font-black text-gray-400 uppercase tracking-widest mb-4 flex items-center gap-2">
                         <UploadCloud size={14} /> Seguimiento de Entrega
@@ -1086,7 +1105,7 @@ export default function CampaignWorkplan({
                   </div>
                 )}
 
-                {/* D. VISTA "MEETING" */}
+                {/* Reunión registra la información operativa de una tarea de tipo meeting. */}
                 {editingTask.task_type === "MEETING" && (
                   <div className="flex flex-col h-full gap-4">
                     <label className="text-xs font-bold text-gray-500 uppercase">

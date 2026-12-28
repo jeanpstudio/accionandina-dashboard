@@ -8,10 +8,10 @@
  * va a abordar hoy, permitiéndole detallar esfuerzos y subpasos de una vez.
  * 
  * LÓGICA:
- * 1. FILTRADO: Muestra todas las tareas pendientes disponibles del mes (y backlog cargado).
+ * 1. FILTRADO: Muestra todas las tareas pendientes que recibió del dashboard (incluido backlog cargado).
  * 2. SELECCIÓN: El usuario marca las tareas "Para Hoy".
  * 3. EDICIÓN: Solo las seleccionadas despliegan campos de detalle (Minutos, Link, Subtareas).
- * 4. PERSISTENCIA: Actualiza 'start_date' y 'end_date' a la fecha actual en Supabase.
+ * 4. PERSISTENCIA: Guarda detalles, subtareas y solo las fechas que el usuario indicó manualmente.
  */
 import { useState, useEffect } from "react";
 import { supabase } from "../../app/supabase";
@@ -34,6 +34,7 @@ export default function DailyPlanningModal({
     currentDate,
     onUpdate
 }) {
+    // Fecha usada para precargar tareas ya iniciadas hoy y marcar el modal como atendido.
     // Clave de hoy en formato YYYY-MM-DD
     const todayStr = new Date().toISOString().split("T")[0];
 
@@ -75,6 +76,7 @@ export default function DailyPlanningModal({
     });
 
     // --- HANDLERS ---
+    // Selecciona/deselecciona una tarea y prepara sus detalles al primer acceso.
     const toggleSelection = (id) => {
         setSelectedIds(prev =>
             prev.includes(id) ? prev.filter(i => i !== id) : [...prev, id]
@@ -94,6 +96,7 @@ export default function DailyPlanningModal({
         }
     };
 
+    // Cambia un campo de detalle en el borrador local, antes del guardado conjunto.
     const updateDetail = (id, field, value) => {
         setTaskDetails(prev => ({
             ...prev,
@@ -101,6 +104,7 @@ export default function DailyPlanningModal({
         }));
     };
 
+    // Añade pasos al borrador diario de la tarea seleccionada.
     const handleAddSubtask = (taskId, text) => {
         if (!text.trim()) return;
         const newSubtask = { id: Date.now(), text, completed: false };
@@ -113,6 +117,7 @@ export default function DailyPlanningModal({
         }));
     };
 
+    // Quita del borrador el paso indicado sin afectar la tarea hasta guardar.
     const handleRemoveSubtask = (taskId, subtaskId) => {
         setTaskDetails(prev => ({
             ...prev,
@@ -123,6 +128,7 @@ export default function DailyPlanningModal({
         }));
     };
 
+    // Guarda detalles de las tareas seleccionadas; las fechas vacías no se sobrescriben.
     const handleSaveAll = async () => {
         try {
             // Guardar/Actualizar seleccionadas (sin forzar fechas automáticas).

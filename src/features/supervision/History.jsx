@@ -53,13 +53,16 @@ import {
 const ensureArray = (arr) => (Array.isArray(arr) ? arr : []);
 
 export default function History() {
+  // La ruta determina qué proyecto se resume y a qué pantalla se regresa.
   const { projectId } = useParams();
   const navigate = useNavigate();
 
   const [project, setProject] = useState(null);
   const [reports, setReports] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [selectedSeason, setSelectedSeason] = useState(null); // null = auto-select la más reciente
+  // null significa selección automática de la temporada más reciente; luego el usuario
+  // puede elegir una temporada concreta o "TODAS".
+  const [selectedSeason, setSelectedSeason] = useState(null);
   const [showExportModal, setShowExportModal] = useState(false);
   const [selectedMonthForReport, setSelectedMonthForReport] = useState(null);
 
@@ -91,12 +94,14 @@ export default function History() {
     diciembre: 11,
   };
 
+  // Al cambiar de proyecto se vuelven a cargar sus datos y el permiso de edición.
   useEffect(() => {
     fetchHistory();
   }, [projectId]);
 
   useEffect(() => subscribeMilkywireFeatureEnabled(setMilkywireFeatureEnabled), []);
 
+  // Recupera proyecto y reportes junto con el permiso de edición del perfil actual.
   async function fetchHistory() {
     setLoading(true);
 
@@ -149,7 +154,7 @@ export default function History() {
     }
   }
 
-  // --- FUNCIÓN PARA ELIMINAR REPORTE ---
+  // Elimina un solo reporte tras confirmación y recarga el historial desde Supabase.
   async function handleDeleteReport(reportId, month) {
     if (
       !window.confirm(
@@ -175,13 +180,14 @@ export default function History() {
     }
   }
 
-  // --- HELPER PARA FORMATEAR NÚMEROS ---
+  // Presenta porcentajes con dos decimales o redondeados según el control de la vista.
   const fmt = (value) => {
     const num = parseFloat(value);
     if (isNaN(num)) return "0";
     return isRounded ? Math.round(num).toString() : num.toFixed(2);
   };
 
+  // El selector se deriva de las temporadas que realmente aparecen en los reportes.
   const uniqueSeasons = [
     "TODAS",
     ...[...new Set(reports.map((r) => r.season_name).filter(Boolean))].sort(),
@@ -198,7 +204,8 @@ export default function History() {
       : reports.filter((r) => r.season_name === activeSeason);
   const normalize = (str) => (str ? str.toString().toLowerCase().trim() : "");
 
-  // --- HELPERS DE CÁLCULO ---
+  // Resuelve la fecha de inicio efectiva, reasignando el año según una temporada
+  // que cruza dos años calendario.
   const getAdjustedStartDate = (project, seasonName) => {
     const config = getProjectConfigForSeason(project, seasonName);
     const resolvedStart = config?.start_date || project?.start_date;
@@ -224,6 +231,8 @@ export default function History() {
     return new Date(year, mIdx, d.getDate());
   };
 
+  // Calcula qué fracción de la temporada había transcurrido al guardar un reporte.
+  // Si falta fecha de inicio configurada, usa el reporte marcado como inicio o el más antiguo.
   const getTimeProgressAtReport = (report) => {
     const config = getProjectConfigForSeason(project, report.season_name);
     const duration = parseInt(config?.season_duration_months || 12);
@@ -261,6 +270,7 @@ export default function History() {
     return Math.min((monthsPassed / duration) * 100, 100);
   };
 
+  // Asigna semáforo a la web comparando su avance con el tiempo ya transcurrido.
   const getWebStatus = (report) => {
     const timePercent = getTimeProgressAtReport(report);
     const webPercent = parseInt(report.web_progress_percent || 0);
@@ -271,6 +281,7 @@ export default function History() {
     return { color: "text-emerald-500", hex: "#065f46", label: "OK" };
   };
 
+  // Evalúa los hitos acumulados de video vigentes en la fecha del reporte.
   const getVideoStatus = (report) => {
     const videosCount = report.videos?.length || 0;
     const mName = normalize(report.report_month);
@@ -295,6 +306,8 @@ export default function History() {
     return { color: "text-gray-400", hex: "#9ca3af", label: "PENDIENTE" };
   };
 
+  // Convierte el cumplimiento mensual de una meta en el porcentaje que aporta
+  // a la temporada completa, sin permitir que el rubro supere su peso mensual.
   const calculateMonthlyProgress = (currentValue, targetValue, reportSeason) => {
     const config = getProjectConfigForSeason(project, reportSeason);
     const seasonMonths = config?.season_duration_months || 12;
@@ -310,6 +323,7 @@ export default function History() {
     };
   };
 
+  // Agrega cantidades, contribuciones porcentuales y entregas únicas de la temporada.
   const calculateSeasonStats = () => {
     let totalPhotos = 0;
     let totalPosts = 0;
@@ -358,6 +372,7 @@ export default function History() {
   };
   const seasonStats = calculateSeasonStats();
 
+  // Compara el avance acumulado con la meta esperada al último reporte filtrado.
   const getHealthData = () => {
     const config = getProjectConfigForSeason(project, activeSeason);
     const duration = config?.season_duration_months || 12;
@@ -425,6 +440,7 @@ export default function History() {
     return "text-emerald-600 bg-emerald-50 border-emerald-200";
   };
 
+  // Mantiene orden cronológico ascendente para resúmenes y datos copiados.
   const getSortedReports = () => {
     return [...filteredReports].sort((a, b) => {
       const yearA = parseInt(a.report_year);
@@ -436,6 +452,7 @@ export default function History() {
     });
   };
 
+  // Copia una serie compacta de fotos o publicaciones en orden temporal.
   const handleCopyNumericSummary = (type) => {
     const sorted = getSortedReports();
     if (sorted.length === 0) return alert("No hay datos.");
@@ -451,12 +468,14 @@ export default function History() {
     navigator.clipboard.writeText(textToCopy);
     alert(`Copiado:\n${textToCopy}`);
   };
+  // Copia el comentario elegido desde el menú y cierra ese menú emergente.
   const handleCopySingleComment = (text) => {
     if (!text) return;
     navigator.clipboard.writeText(text);
     setActiveDropdown(null);
   };
 
+  // Menú reutilizable que lista comentarios de una categoría para copiarlos individualmente.
   const DropdownMenu = ({ type, icon: Icon }) => {
     const sorted = getSortedReports();
     const items = sorted.filter((r) => {
@@ -535,6 +554,7 @@ export default function History() {
     );
   };
 
+  // Exporta los reportes ya filtrados; Milkywire solo aparece si la función está habilitada.
   const exportToExcel = () => {
     if (!filteredReports.length) return;
     const data = filteredReports.map((r) => {
@@ -559,7 +579,8 @@ export default function History() {
     XLSX.writeFile(wb, `AA_Auditoria_${project?.name}.xlsx`);
   };
 
-  // --- GENERACIÓN DE CORREO ---
+  // Construye el HTML del correo hasta el reporte seleccionado, con acumulados
+  // de temporada, semáforos y una tabla de periodos anteriores.
   const getMailHTML = () => {
     const r = selectedMonthForReport || filteredReports[0];
     if (!r) return "";

@@ -28,8 +28,10 @@ import PartnerStories from "./features/stories/PartnerStories";
 import CampaignsDashboard from "./features/campaigns/CampaignsDashboard";
 
 export default function App() {
+  // El contexto de autenticación decide qué grupo de rutas se puede mostrar.
   const { user, loading } = useAuth();
 
+  // No se evalúan las rutas hasta que Supabase termina de recuperar la sesión.
   if (loading) {
     return (
       <div className="h-screen w-full bg-brand flex items-center justify-center text-white">
@@ -40,13 +42,13 @@ export default function App() {
 
   return (
     <Routes>
-      {/* Login */}
+      {/* La pantalla de acceso solo se muestra sin sesión; con sesión vuelve al inicio. */}
       <Route path="/login" element={!user ? <Login /> : <Navigate to="/" />} />
 
-      {/* Rutas Privadas */}
+      {/* Las pantallas internas comparten MainLayout y requieren un usuario autenticado. */}
       {user ? (
         <Route element={<MainLayout />}>
-          {/* Dashboard Principal */}
+          {/* Ruta raíz y panel de inicio de la aplicación. */}
           <Route
             path="/"
             element={
@@ -61,7 +63,7 @@ export default function App() {
             }
           />
           <Route index element={<HomeDashboard />} />
-          {/* === MÓDULO SUPERVISIÓN === */}
+          {/* Supervisión: listado, captura/consulta de reportes e historial de proyectos. */}
           <Route path="/supervision" element={<Supervision />} />
           <Route
             path="/supervision/nuevo-reporte/:projectId"
@@ -79,18 +81,15 @@ export default function App() {
             path="/supervision/ver-reporte/:projectId/:reportId"
             element={<ReportForm isViewMode={true} />}
           />
+          {/* Formularios de alta/edición comparten componente y obtienen sus IDs de la URL. */}
           <Route path="/new-project/:partnerId" element={<ProjectForm />} />
           <Route path="/edit-project/:projectId" element={<ProjectForm />} />
           <Route path="/new-partner" element={<PartnerForm />} />
           <Route path="/edit-partner/:partnerId" element={<PartnerForm />} />
           <Route path="/global-report" element={<GlobalReport />} />
 
-          {/* === MÓDULO CAMPAÑAS (Aquí estaba el error) === */}
-          {/* Ahora usamos el componente real dentro del Layout */}
+          {/* Cada ruta conecta la URL con el componente principal de su módulo. */}
           <Route path="/campaigns" element={<CampaignsDashboard />} />
-
-          {/* === OTROS MÓDULOS (Aún con placeholders) === */}
-
           <Route path="/videos" element={<VideosDashboard />} />
           <Route path="mailing" element={<MailingBuilder />} />
           <Route path="/prensa" element={<Prensa />} />
@@ -99,6 +98,7 @@ export default function App() {
           <Route path="/admin" element={<AdminDashboard />} />
         </Route>
       ) : (
+        // Si no hay sesión, cualquier URL privada redirige al inicio de sesión.
         <Route path="*" element={<Navigate to="/login" />} />
       )}
     </Routes>

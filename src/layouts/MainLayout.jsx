@@ -31,6 +31,7 @@ import { useLayout } from "../context/LayoutContext";
  * - Integra widget global de zoom de texto (A- / A+) para adaptar la legibilidad en pantallas de alta resolución y monitores verticales.
  */
 export default function MainLayout() {
+  // La URL determina el nombre de sección; el contexto aporta el estado del menú.
   const location = useLocation();
   const {
     isPortrait,
@@ -41,7 +42,7 @@ export default function MainLayout() {
     toggleSidebarCollapsed,
   } = useLayout();
 
-  // Helper para mostrar el título amigable de la sección actual
+  // Traduce rutas (incluidas las subrutas) a un nombre e icono para el encabezado.
   const getSectionTitle = () => {
     const p = location.pathname;
     if (p === "/") return { title: "Panel de Control", icon: LayoutDashboard };
@@ -57,25 +58,27 @@ export default function MainLayout() {
     return { title: "Acción Andina", icon: LayoutDashboard };
   };
 
+  // Se separa el componente de icono para renderizarlo como JSX en el header.
   const currentSection = getSectionTitle();
   const SectionIcon = currentSection.icon;
 
+  // Shell compartido de las rutas privadas: navegación, encabezado y zona de página.
   return (
     <div className="min-h-screen bg-gray-50 flex flex-col font-sans text-gray-900 selection:bg-brand selection:text-white">
-      {/* 1. BARRA LATERAL (Drawer en vertical/móvil, fija en horizontal) */}
+      {/* El Sidebar decide, mediante LayoutContext, si se fija o actúa como drawer. */}
       <Sidebar />
 
-      {/* 2. ÁREA PRINCIPAL: CONTENIDO + HEADER */}
+      {/* El margen lateral solo reserva espacio cuando el menú está fijado. */}
       <div
         className={`flex-1 flex flex-col transition-all duration-300 ease-in-out ${
           isSidebarPinned ? "lg:ml-64" : "ml-0"
         }`}
       >
-        {/* HEADER SUPERIOR UNIFICADO */}
+        {/* Header global: navegación, identidad, sección actual y zoom accesible. */}
         <header className="sticky top-0 z-30 h-14 sm:h-16 bg-brand text-white flex items-center justify-between px-3 sm:px-6 border-b border-green-900/50 shadow-sm backdrop-blur-md">
-          {/* LADO IZQUIERDO: TOGGLE & IDENTIFICACIÓN */}
+          {/* Controles del menú e identificación de la sección abierta. */}
           <div className="flex items-center gap-2 sm:gap-4 min-w-0">
-            {/* Botón para alternar sidebar */}
+            {/* En drawer abre/cierra el panel; en escritorio colapsa el menú fijado. */}
             <button
               onClick={isDrawerMode || !isSidebarPinned ? toggleSidebar : toggleSidebarCollapsed}
               className="text-white p-2 hover:bg-white/10 rounded-xl transition-colors shrink-0 active:scale-95 flex items-center justify-center"
@@ -93,7 +96,7 @@ export default function MainLayout() {
               )}
             </button>
 
-            {/* Logo / Nombre del proyecto */}
+            {/* Enlace de marca que también devuelve al usuario a la ruta raíz. */}
             <Link
               to="/"
               className="flex items-center gap-2 text-white font-bold tracking-tight hover:opacity-90 transition-opacity shrink-0"
@@ -106,13 +109,13 @@ export default function MainLayout() {
             {/* Separador */}
             <div className="hidden sm:block h-5 w-px bg-white/20 shrink-0" />
 
-            {/* Módulo Actual */}
+            {/* El título se oculta en pantallas estrechas para evitar desbordamiento. */}
             <div className="hidden md:flex items-center gap-2 text-green-300 text-xs font-bold uppercase tracking-wider truncate">
               <SectionIcon size={14} className="text-emerald-400 shrink-0" />
               <span className="truncate">{currentSection.title}</span>
             </div>
 
-            {/* Indicador de Modo Vertical */}
+            {/* Indicador contextual visible en pantallas grandes con orientación vertical. */}
             {isPortrait && (
               <div
                 className="hidden lg:flex items-center gap-1.5 px-2.5 py-1 bg-emerald-500/20 text-emerald-300 rounded-full text-[10px] font-black uppercase tracking-wider border border-emerald-400/30"
@@ -124,12 +127,12 @@ export default function MainLayout() {
             )}
           </div>
 
-          {/* LADO DERECHO: HERRAMIENTAS GLOBALES (ZOOM DE TEXTO + ACCIONES) */}
+          {/* Herramientas globales disponibles sin importar el módulo actual. */}
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             {/* WIDGET DE ESCALA DE TEXTO */}
             <TextScaleWidget />
 
-            {/* Botón para expandir sidebar si está colapsado en horizontal */}
+            {/* Ofrece recuperar el menú lateral cuando se ocultó en escritorio. */}
             {!isDrawerMode && !isSidebarPinned && (
               <button
                 onClick={toggleSidebarCollapsed}
@@ -143,7 +146,7 @@ export default function MainLayout() {
           </div>
         </header>
 
-        {/* CONTENEDOR DEL CONTENIDO PRINCIPAL */}
+        {/* Outlet renderiza aquí la ruta hija elegida por React Router. */}
         <main className="flex-1 flex flex-col min-w-0 bg-gray-50/50">
           <Outlet />
         </main>

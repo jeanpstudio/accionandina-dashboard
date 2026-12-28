@@ -134,16 +134,17 @@ export default function Supervision() {
   );
   const [clearingSeason, setClearingSeason] = useState(false);
 
-  // Efecto inicial: Carga los datos maestros del dashboard
+  // La carga inicial separa los datos operativos del catálogo de temporadas.
   useEffect(() => {
     fetchData();
   }, []);
 
-  // Catálogo de temporadas (header + formularios): al montar
+  // Encabezado y formularios comparten el mismo catálogo de temporadas disponibles.
   useEffect(() => {
     loadAvailableSeasons();
   }, []);
 
+  // Sincroniza el interruptor si cambia desde otra pantalla o pestaña del navegador.
   useEffect(() => subscribeMilkywireFeatureEnabled(setMilkywireFeatureEnabled), []);
 
   useEffect(() => {
@@ -197,6 +198,7 @@ export default function Supervision() {
    */
   async function loadAvailableSeasons() {
     setSeasonsLoading(true);
+    // Set deduplica temporadas repetidas encontradas en reportes y configuraciones.
     const bag = new Set();
     try {
       const [{ data: fromCamps }, { data: fromMilky }, { data: fromReports }] =
@@ -252,12 +254,13 @@ export default function Supervision() {
       .order("created_at", { ascending: true });
     setSeasonCampaigns(camps || []);
 
+    // Si la función está apagada, limpia la sección y evita consultar su cronograma.
     if (!milkywireFeatureEnabled) {
       setMilkywireSchedule([]);
       return;
     }
 
-    // 2. Cronograma Milkywire: Determina a quién le toca subir contenido este mes
+    // Con la función activa, cada fila también trae el nombre del socio asignado.
     const { data: milky } = await supabase
       .from("milkywire_schedules")
       .select("*, partners(name)")
@@ -357,8 +360,8 @@ export default function Supervision() {
         .select("id, title, status, partner_ids")
         .neq("status", "PUBLICADO");
 
-      // PASO 4: Filtrado Dinámico de Seguridad
-      // Si el usuario no es admin, "podamos" el árbol de datos para ocultar lo prohibido.
+      // PASO 4: filtrado adicional para la interfaz. RLS sigue siendo la barrera
+      // de autorización real; este filtro evita mostrar proyectos no asignados.
       let filteredPartnersData = partnersData || [];
 
       if (!isAdmin) {
@@ -509,7 +512,7 @@ export default function Supervision() {
     if (isReadOnly) return;
     const lowerStatus = (targetStatus || "").toLowerCase();
 
-    // Query if there is a config for activeSeason
+    // La configuración de la temporada activa prevalece sobre el estado general.
     const { data: existingConfig } = await supabase
       .from("project_season_configs")
       .select("*")
@@ -525,7 +528,7 @@ export default function Supervision() {
         .eq("id", existingConfig.id);
       error = res.error;
     } else {
-      // Find project object to inherit default values
+      // Si aún no hay override, hereda los valores base al crear la fila estacional.
       const projectObj = partners
         .flatMap((p) => p.projects || [])
         .find((p) => p.id === projectId);
@@ -547,7 +550,8 @@ export default function Supervision() {
       error = res.error;
     }
 
-    // Also update base project as backup/fallback
+    // Actualiza también el valor base para mantener compatibilidad con vistas
+    // que todavía no consultan el override de temporada.
     const { error: baseError } = await supabase
       .from("projects")
       .update({ status: lowerStatus })
@@ -560,8 +564,10 @@ export default function Supervision() {
     fetchData();
   }
 
+  // Normaliza valores ausentes o en minúsculas antes de comparar estados.
   const normalizeProjectStatus = (status) => (status || "ACTIVO").toUpperCase();
 
+  // Selecciona la combinación de colores que representa el estado del proyecto.
   const getProjectStatusPill = (status) => {
     const s = normalizeProjectStatus(status);
     if (s === "CERRADO") return "bg-gray-200 text-gray-600";
@@ -570,15 +576,15 @@ export default function Supervision() {
   };
 
   /**
-   * Extiende un proyecto 1 mes más (incrementa season_duration_months).
-   * Útil para proyectos que llegaron al límite y necesitan continuar un mes más (ej: de marzo a abril).
+   * Aumenta un mes la duración efectiva del proyecto. Si ya hay configuración
+   * estacional actualiza esa fila; si no, crea el override heredando metas base.
    */
   async function extendProjectByOneMonth(projectId, currentDuration, projectName) {
     if (isReadOnly) return;
     const newDuration = (parseInt(currentDuration) || 12) + 1;
     if (!confirm(`¿Extender "${projectName}" 1 mes más? (${currentDuration} → ${newDuration} meses)`)) return;
 
-    // Check if season config exists
+    // Actualiza la duración estacional si ya hay override o crea uno heredado.
     const { data: existingConfig } = await supabase
       .from("project_season_configs")
       .select("*")
@@ -594,7 +600,7 @@ export default function Supervision() {
         .eq("id", existingConfig.id);
       error = res.error;
     } else {
-      // Find project object to inherit default values
+      // Busca la fila cargada para conservar metas y reglas al crear el override.
       const projectObj = partners
         .flatMap((p) => p.projects || [])
         .find((p) => p.id === projectId);
@@ -616,7 +622,7 @@ export default function Supervision() {
       error = res.error;
     }
 
-    // Also update base project as backup/fallback
+    // Mantiene sincronizado el valor general del proyecto para otras vistas.
     const { error: baseError } = await supabase
       .from("projects")
       .update({ season_duration_months: newDuration })
@@ -631,8 +637,8 @@ export default function Supervision() {
   }
 
   /**
-   * handleCreateUser: Registra un nuevo acceso en Supabase Auth y crea el perfil en 'profiles'.
-   * Diferencia automáticamente entre ADMIN y PARTNER según si se elige organización.
+   * Crea la identidad en Supabase Auth y, si se obtiene su ID, el perfil asociado.
+   * La selección de socio determina si el perfil se registra como PARTNER o ADMIN.
    */
   const handleCreateUser = async () => {
     if (isReadOnly) return;
@@ -669,9 +675,7 @@ export default function Supervision() {
     }
   };
 
-  /**
-   * Borra un perfil de usuario (No borra el email de Auth, solo el acceso al dashboard).
-   */
+  /** Elimina el perfil de la app; la identidad de autenticación no se borra aquí. */
   const handleDeleteUser = async (id) => {
     if (isReadOnly) return;
     if (confirm("¿Borrar acceso?")) {
@@ -702,7 +706,8 @@ export default function Supervision() {
   };
 
   /**
-   * handleUpdateVideoMonth: Toggle un mes en la lista de meses de video globales.
+   * Alterna un mes de entrega en el registro global de la temporada y evita
+   * escrituras simultáneas mientras la actualización está en curso.
    */
   const handleToggleVideoMonth = async (month) => {
     if (isUpdatingVideoMonths) return;
@@ -729,9 +734,7 @@ export default function Supervision() {
     }
   };
 
-  /**
-   * Elimina una campaña global.
-   */
+  /** Elimina una campaña parametrizada y vuelve a cargar la configuración visible. */
   const handleDeleteSeasonCampaign = async (id) => {
     if (confirm("¿Eliminar campaña global?")) {
       const { error } = await supabase.from("season_campaigns").delete().eq("id", id);
@@ -924,20 +927,21 @@ export default function Supervision() {
     }
   };
 
+  // La búsqueda abarca nombre y país sin alterar la lista base visible.
   const filteredPartners = partners.filter(
     (p) =>
       p.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
       p.country.toLowerCase().includes(searchTerm.toLowerCase()),
   );
 
-  // Total partners ahora refleja solo lo visible
+  // Los contadores se calculan sobre socios ya filtrados por permisos.
   const totalPartners = partners.length;
   const totalProjects = partners.reduce(
     (acc, p) => acc + (p.projects?.length || 0),
     0,
   );
 
-  // --- RENDERIZADO DEL DASHBOARD ---
+  // El render alterna entre socios y usuarios y coordina los modales del módulo.
   return (
     <div className="flex-1 flex flex-col bg-gray-50/30 overflow-hidden font-sans min-h-0">
       {/* 

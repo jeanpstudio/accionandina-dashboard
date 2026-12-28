@@ -40,6 +40,7 @@ import {
 } from "lucide-react";
 
 export default function HomeDashboard() {
+  // `loading` cubre la consulta inicial y evita mostrar KPIs incompletos.
   const [loading, setLoading] = useState(true);
 
   // --- SEGURIDAD: ESTADO DE LECTURA ---
@@ -54,11 +55,12 @@ export default function HomeDashboard() {
   const [newTaskTitle, setNewTaskTitle] = useState("");
   const [addingTask, setAddingTask] = useState(false);
 
+  // Al entrar al panel se consultan permisos, métricas, alertas y tareas en curso.
   useEffect(() => {
     fetchDashboardData();
   }, []);
 
-  // --- HELPERS ---
+  // Helpers de calendario usados para filtrar tareas y presentar periodos.
   const getCurrentMonthKey = () => {
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
@@ -106,7 +108,8 @@ export default function HomeDashboard() {
     return months.indexOf(name.toLowerCase().trim());
   };
 
-  // --- CÁLCULO DE PORCENTAJE REAL ---
+  // Suma el cumplimiento de fotos y posts de cada reporte de la temporada.
+  // Cada métrica aporta hasta la mitad del peso mensual, y el reporte no supera 100%.
   const calculateProjectProgress = (project, activeSeason) => {
     const reportsForSeason = (project.monthly_reports || []).filter(
       (r) => (r.season_name || "").trim() === activeSeason.trim()
@@ -140,6 +143,8 @@ export default function HomeDashboard() {
     return parseFloat(accumulatedPercent.toFixed(1));
   };
 
+  // Orquesta la carga del panel: resuelve permisos, determina temporada, calcula
+  // KPIs y alertas, y finalmente recupera las tareas pendientes del mes.
   async function fetchDashboardData() {
     setLoading(true);
 
@@ -169,7 +174,8 @@ export default function HomeDashboard() {
       console.error("Error permisos:", e);
     }
 
-    // --- CORRECCIÓN FECHA: MOSTRAR TODO EL MES ---
+    // Los filtros de fecha se convierten a fecha local antes de serializarlos,
+    // para evitar que ISO cambie el día por el desfase horario del navegador.
     const today = new Date();
     const offset = today.getTimezoneOffset();
 
@@ -187,14 +193,15 @@ export default function HomeDashboard() {
     const currentYear = today.getFullYear();
     const currentMonthKey = getCurrentMonthKey();
 
-    // MES ANTERIOR
+    // El cierre que se revisa en la auditoría corresponde al mes calendario previo.
     const prevDate = new Date();
     prevDate.setMonth(prevDate.getMonth() - 1);
     const prevMonthName = getMonthName(prevDate.getMonth());
     const prevYear = prevDate.getFullYear();
 
     try {
-      // 1. PROYECTOS
+      // Trae proyectos junto con la configuración por temporada y reportes necesarios
+      // para calcular avance sin volver a consultar cada proyecto por separado.
       const { data: projects, error: errProj } = await supabase.from("projects")
         .select(`
             id, partner_id, name, status, start_date, season_duration_months,
@@ -210,7 +217,8 @@ export default function HomeDashboard() {
         return;
       }
 
-      // Infer active season
+      // Prioriza la temporada elegida en Supervisión; si no existe, infiere la más
+      // reciente a partir de reportes y, como último recurso, del calendario actual.
       let activeSeason = "";
       try {
         activeSeason = localStorage.getItem("aa_supervision_active_season");
@@ -237,7 +245,7 @@ export default function HomeDashboard() {
         }
       }
 
-      // 3. ESTADÍSTICAS
+      // Agrega videos de la temporada y promedia el progreso solo de proyectos activos.
       let totalVideos = 0;
       let totalExecutionSum = 0;
       let activeProjsCount = 0;
@@ -268,7 +276,7 @@ export default function HomeDashboard() {
           ? Math.round(totalExecutionSum / activeProjsCount)
           : 0;
 
-      // 4. AUDITORÍA INTELIGENTE
+      // Construye incidencias por socio/proyecto y las ordena por gravedad para la UI.
       const { data: partners } = await supabase
         .from("partners")
         .select("id, name, logo_url");
@@ -456,7 +464,7 @@ export default function HomeDashboard() {
           return b.issues.length - a.issues.length;
         });
 
-      // 5. MIS TAREAS
+      // El panel muestra como máximo seis tareas pendientes del mes actual.
       const { data: tasks } = await supabase
         .from("personal_tasks")
         .select("*")
@@ -475,7 +483,8 @@ export default function HomeDashboard() {
     }
   }
 
-  // --- CREAR TAREA (BLOQUEADO SI ES READONLY) ---
+  // Crea una tarea breve asociada a la semana y al mes actuales; los perfiles
+  // de solo lectura salen antes de cualquier escritura en Supabase.
   const handleAddTask = async (e) => {
     e.preventDefault();
     if (isReadOnly) return; // CANDADO
@@ -503,7 +512,7 @@ export default function HomeDashboard() {
     setAddingTask(false);
   };
 
-  // --- COMPLETAR TAREA (BLOQUEADO SI ES READONLY) ---
+  // Retira la tarea de la lista de inmediato y persiste el estado completado.
   const completeTask = async (id) => {
     if (isReadOnly) return; // CANDADO
     setMyTasks((prev) => prev.filter((t) => t.id !== id));
@@ -514,6 +523,7 @@ export default function HomeDashboard() {
   };
 
   const getIssueIcon = (type) => {
+    // El tipo de incidencia determina el símbolo visual, no su cálculo ni severidad.
     switch (type) {
       case "MISSING_REPORT":
         return <Bell size={16} className="text-red-600 animate-pulse" />;
@@ -540,7 +550,7 @@ export default function HomeDashboard() {
   return (
     <div className="flex-1 overflow-y-auto custom-scrollbar p-4 sm:p-6 lg:p-8 font-sans">
       <div className="max-w-7xl mx-auto space-y-6 sm:space-y-8">
-        {/* HEADER & KPI */}
+        {/* Encabezado y tarjetas KPI resumen la actividad agregada del panel. */}
         <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 sm:gap-8">
           <div className="xl:col-span-2 flex flex-col justify-center">
             <h1 className="text-2xl sm:text-3xl md:text-4xl font-black text-gray-900 uppercase tracking-tighter mb-2">
@@ -586,7 +596,7 @@ export default function HomeDashboard() {
           </div>
         </div>
 
-        {/* GRID PRINCIPAL: 5/12 Mis Pendientes + 7/12 Auditoría */}
+        {/* La columna de tareas permite actuar; la de auditoría agrupa alertas por socio. */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 min-h-[480px]">
           {/* 1. TAREAS (SECCIÓN BLINDADA) */}
           <div className="lg:col-span-5 flex flex-col gap-8 min-h-[440px]">

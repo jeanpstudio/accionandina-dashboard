@@ -1,7 +1,7 @@
 /**
  * MÓDULO: VideoModule
  * -------------------
- * Facilita la pre-producción de contenido audiovisual para los paisajes.
+ * Facilita la preproducción audiovisual de historias y campañas con socios.
  * 
  * COMPONENTES DEL FLUJO:
  * 1. GUION (SCRIPT): Área de texto para narrativa y locución.
@@ -24,8 +24,9 @@ import {
   CheckCircle2,
 } from "lucide-react";
 
-// AHORA RECIBIMOS 'storyTitle' y 'partnerId' COMO PROPS
+// data/onUpdate enlazan el borrador; storyTitle y partnerId identifican el proyecto de origen.
 export default function VideoModule({ data, onUpdate, storyTitle, partnerId }) {
+  // Valores por defecto permiten editar registros antiguos que no tengan todas las listas.
   const { script = "", shots = [], reference_images = [] } = data;
   const fileInputRef = useRef(null);
 
@@ -33,6 +34,7 @@ export default function VideoModule({ data, onUpdate, storyTitle, partnerId }) {
   const [isSending, setIsSending] = useState(false); // Estado para el envío a Videos
 
   // --- HANDLERS TOMAS ---
+  // Añade tomas descriptivas al guion gráfico o quita una por su ID local.
   const addShot = (text) => {
     if (!text) return;
     onUpdate({
@@ -44,6 +46,7 @@ export default function VideoModule({ data, onUpdate, storyTitle, partnerId }) {
     onUpdate({ ...data, shots: shots.filter((s) => s.id !== id) });
 
   // --- HANDLERS REFERENCIAS ---
+  // Gestiona URLs de referencia sin duplicados; la carga de archivos reutiliza el mismo flujo.
   const addRefImageUrl = (url) => {
     if (!url || reference_images.includes(url)) return;
     onUpdate({ ...data, reference_images: [...reference_images, url] });
@@ -54,6 +57,7 @@ export default function VideoModule({ data, onUpdate, storyTitle, partnerId }) {
       reference_images: reference_images.filter((u) => u !== url),
     });
 
+  // Sube una referencia al bucket y agrega su URL pública al borrador de la historia.
   const handleFileUpload = async (e) => {
     const file = e.target.files[0];
     if (!file) return;
@@ -77,6 +81,7 @@ export default function VideoModule({ data, onUpdate, storyTitle, partnerId }) {
   };
 
   // --- NUEVA FUNCIÓN: ENVIAR A PESTAÑA VIDEOS ---
+  // Crea un registro de producción y adapta las tomas/imágenes al esquema de videos.
   const sendToVideoDashboard = async () => {
     if (!script && shots.length === 0)
       return alert(
@@ -128,7 +133,7 @@ export default function VideoModule({ data, onUpdate, storyTitle, partnerId }) {
 
   return (
     <div className="space-y-6 animate-in fade-in">
-      {/* CABECERA CON BOTÓN DE ENVÍO */}
+      {/* Envía el borrador a producción una vez que haya guion o al menos una toma. */}
       <div className="bg-blue-50/50 p-4 rounded-2xl border border-blue-100 flex justify-between items-center mb-6">
         <div>
           <h4 className="text-xs font-black text-blue-800 uppercase tracking-widest flex items-center gap-2">
@@ -152,7 +157,7 @@ export default function VideoModule({ data, onUpdate, storyTitle, partnerId }) {
         </button>
       </div>
 
-      {/* PARTE SUPERIOR (GUION Y TOMAS) */}
+      {/* Guion editable y lista de tomas que después se transforma en storyboard. */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div>
           <label className="text-[10px] font-bold text-gray-400 uppercase mb-1 block flex items-center gap-1">
@@ -220,7 +225,7 @@ export default function VideoModule({ data, onUpdate, storyTitle, partnerId }) {
         </div>
       </div>
 
-      {/* PARTE INFERIOR: REFERENCIAS */}
+      {/* Moodboard de URLs/archivos que orienta la producción y aporta portada provisional. */}
       <div>
         <label className="text-[10px] font-bold text-gray-400 uppercase mb-1 block flex items-center gap-1 border-t border-gray-100 pt-4">
           <ImageIcon size={10} /> Referencias / Moodboard

@@ -85,20 +85,20 @@ export default function MissingDeliverablesReportModal({
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedProjectIds, setSelectedProjectIds] = useState(new Set());
 
-  // Inicializar temporada
+  // El selector sigue la temporada activa del dashboard cuando se abre el modal.
   useEffect(() => {
     if (initialSeason) {
       setSelectedSeason(initialSeason);
     }
   }, [initialSeason]);
 
-  // Inicializar mes de corte al mes actual
+  // El análisis compara entregas solo hasta el mes actual por defecto.
   useEffect(() => {
     const currentMonthIdx = new Date().getMonth();
     setCutoffMonth(ALL_MONTHS[currentMonthIdx] || "Septiembre");
   }, []);
 
-  // Cargar acuerdos guardados desde localStorage
+  // Los acuerdos se conservan localmente por temporada y por ID de proyecto.
   useEffect(() => {
     if (!selectedSeason) return;
     try {
@@ -113,7 +113,7 @@ export default function MissingDeliverablesReportModal({
     }
   }, [selectedSeason]);
 
-  // Obtener todos los IDs de proyectos disponibles
+  // Aplana los proyectos anidados para controlar selección desde una sola lista.
   const allProjectIds = useMemo(() => {
     const ids = [];
     partners.forEach((p) => {
@@ -122,7 +122,7 @@ export default function MissingDeliverablesReportModal({
     return ids;
   }, [partners]);
 
-  // Al cargar socios, seleccionar todos los proyectos por defecto
+  // Incluye inicialmente todos los proyectos en la salida del reporte.
   useEffect(() => {
     if (allProjectIds.length > 0) {
       setSelectedProjectIds(new Set(allProjectIds));
@@ -162,7 +162,8 @@ export default function MissingDeliverablesReportModal({
 
   if (!isOpen) return null;
 
-  // --- OBTENER SECUENCIA DE MESES TRANSCURRIDOS HASTA EL MES DE CORTE ---
+  // Construye el tramo de meses de la duración del proyecto y lo recorta en el
+  // mes de corte; así el cálculo respeta proyectos que empiezan en otro mes.
   const getElapsedMonthsForProject = (proj, seasonName, targetCutoff) => {
     const config = getProjectConfigForSeason(proj, seasonName);
     const startDateStr = config?.start_date || proj.start_date;
@@ -193,7 +194,8 @@ export default function MissingDeliverablesReportModal({
     return monthSequence.slice(0, cutoffIdxInSeq + 1);
   };
 
-  // --- CÁLCULO PRINCIPAL Y DETALLE DE FALTANTES ---
+  // Recorre cada proyecto y compara sus reportes hasta el corte con metas de fotos,
+  // posts, videos y campañas para producir porcentajes y observaciones accionables.
   const allProcessedData = [];
 
   partners.forEach((partner) => {
@@ -276,11 +278,11 @@ export default function MissingDeliverablesReportModal({
         }
       });
 
-      // Redondeo riguroso sin decimales (Math.round)
+      // Los porcentajes se muestran como enteros para que la tabla sea legible.
       const pctFotos = Math.round(accPhotoPercent);
       const pctPosts = Math.round(accPostPercent);
 
-      // --- EVALUACIÓN DE VIDEOS ---
+      // Cuenta hitos de video que ya deberían haberse entregado antes del corte.
       const effectiveVideoMonths = proj.override_season_rules && Array.isArray(proj.custom_video_months) && proj.custom_video_months.length > 0
         ? proj.custom_video_months
         : (Array.isArray(config?.custom_video_months) && config.custom_video_months.length > 0
@@ -312,7 +314,7 @@ export default function MissingDeliverablesReportModal({
         ? Math.min(Math.round((totalVideosCount / expectedVideoCount) * 100), 100)
         : 100;
 
-      // --- EVALUACIÓN DE CAMPAÑAS (FORMATO "X de Y") ---
+      // Cuenta títulos únicos reportados y enumera campañas de temporada sin evidencia.
       const completedCampaignTitles = new Set();
       reports.forEach((r) => {
         if (Array.isArray(r.campaigns)) {
@@ -355,7 +357,7 @@ export default function MissingDeliverablesReportModal({
     });
   });
 
-  // Filtrado por buscador y por selección de usuario
+  // El texto filtra filas visibles; la selección se aplica por separado al exportar.
   const filteredData = allProcessedData.filter((item) => {
     const matchesSearch =
       normalize(item.partnerName).includes(normalize(searchTerm)) ||

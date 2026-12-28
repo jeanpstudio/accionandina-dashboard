@@ -1,14 +1,16 @@
 import { createContext, useContext, useState, useEffect } from "react";
 
+// Comparte preferencias visuales y controles del menú entre layout y pantallas.
 const LayoutContext = createContext(null);
 
+// Pasos del menú de zoom, valor inicial y claves de persistencia del navegador.
 const SCALE_STEPS = [85, 92, 100, 110, 120, 130];
 const DEFAULT_SCALE = 100;
 const STORAGE_KEY_SCALE = "aa_dashboard_text_scale";
 const STORAGE_KEY_SIDEBAR = "aa_dashboard_sidebar_collapsed";
 
 export function LayoutProvider({ children }) {
-  // 1. ESCALA GLOBAL DE TEXTO
+  // Inicializa el zoom desde la preferencia del usuario, si el valor es válido.
   const [textScale, setTextScaleState] = useState(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY_SCALE);
@@ -24,7 +26,8 @@ export function LayoutProvider({ children }) {
     return DEFAULT_SCALE;
   });
 
-  // Aplicar escala a nivel del elemento raíz (HTML) para que afecte todas las unidades rem
+  // Aplicar el porcentaje en el elemento raíz afecta a las medidas basadas en rem
+  // y persiste el cambio para la siguiente visita.
   useEffect(() => {
     try {
       document.documentElement.style.fontSize = `${textScale}%`;
@@ -35,6 +38,7 @@ export function LayoutProvider({ children }) {
     }
   }, [textScale]);
 
+  // El zoom incremental salta entre los presets y limita el fallback a 140%.
   const zoomIn = () => {
     setTextScaleState((prev) => {
       const next = SCALE_STEPS.find((s) => s > prev);
@@ -42,6 +46,7 @@ export function LayoutProvider({ children }) {
     });
   };
 
+  // Reducir recorre los presets de mayor a menor antes de usar el decremento final.
   const zoomOut = () => {
     setTextScaleState((prev) => {
       const reversed = [...SCALE_STEPS].reverse();
@@ -50,16 +55,18 @@ export function LayoutProvider({ children }) {
     });
   };
 
+  // El restablecimiento vuelve exactamente al tamaño base de 100%.
   const resetZoom = () => {
     setTextScaleState(DEFAULT_SCALE);
   };
 
+  // Permite seleccionar un porcentaje libre, limitado al rango admitido por la UI.
   const setTextScale = (val) => {
     const clamped = Math.max(75, Math.min(150, val));
     setTextScaleState(clamped);
   };
 
-  // 2. DETECCIÓN RESPONSIVA Y MODO VERTICAL
+  // Detecta orientación y ancho iniciales para decidir si el menú será drawer.
   const [isPortrait, setIsPortrait] = useState(() => {
     if (typeof window === "undefined") return false;
     return (
@@ -73,7 +80,7 @@ export function LayoutProvider({ children }) {
     return window.innerWidth < 1024;
   });
 
-  // Preferencia manual de colapso de sidebar en escritorio horizontal
+  // En escritorio horizontal se conserva si el usuario fijó el menú como colapsado.
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(() => {
     try {
       return localStorage.getItem(STORAGE_KEY_SIDEBAR) === "true";
@@ -82,9 +89,11 @@ export function LayoutProvider({ children }) {
     }
   });
 
-  // Estado del drawer de sidebar (abierto/cerrado)
+  // Estado temporal del drawer; no se persiste porque depende de la pantalla actual.
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
+  // Reevalúa el tamaño al redimensionar o girar el dispositivo y cierra el drawer
+  // al entrar en modo móvil/vertical para evitar que tape el contenido.
   useEffect(() => {
     const checkOrientation = () => {
       const portraitQuery = window.matchMedia("(orientation: portrait)").matches;
@@ -109,6 +118,7 @@ export function LayoutProvider({ children }) {
     };
   }, []);
 
+  // Controles del drawer: alternar, cerrar explícitamente o abrirlo.
   const toggleSidebar = () => {
     setIsSidebarOpen((prev) => !prev);
   };
@@ -121,6 +131,7 @@ export function LayoutProvider({ children }) {
     setIsSidebarOpen(true);
   };
 
+  // Alterna la preferencia de escritorio y la guarda para la siguiente visita.
   const toggleSidebarCollapsed = () => {
     setIsSidebarCollapsed((prev) => {
       const next = !prev;
@@ -133,12 +144,14 @@ export function LayoutProvider({ children }) {
     });
   };
 
-  // El sidebar debe comportarse como Drawer (oculto por defecto) si estamos en modo vertical o pantalla pequeña
+  // En modo vertical o móvil, el sidebar se comporta como un panel superpuesto.
   const isDrawerMode = isPortrait || isMobile;
 
-  // El sidebar está anclado (visible permanentemente en desktop horizontal) solo si no es drawer y no está colapsado
+  // Solo queda fijado al costado en escritorio horizontal y si no está colapsado.
   const isSidebarPinned = !isDrawerMode && !isSidebarCollapsed;
 
+  // Publica valores derivados y acciones para que los consumidores no dupliquen
+  // el cálculo de responsividad ni la lógica de persistencia.
   return (
     <LayoutContext.Provider
       value={{
@@ -170,6 +183,7 @@ export function LayoutProvider({ children }) {
 
 export function useLayout() {
   const context = useContext(LayoutContext);
+  // Este hook solo tiene sentido bajo el proveedor; el error identifica usos inválidos.
   if (!context) {
     throw new Error("useLayout must be used within a LayoutProvider");
   }

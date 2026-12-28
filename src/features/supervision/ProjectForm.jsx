@@ -34,6 +34,8 @@ const MONTHS = [
 ];
 
 export default function ProjectForm() {
+  // Los IDs de ruta distinguen alta y edición; `season` selecciona el override
+  // que se debe cargar o guardar junto con la configuración general del proyecto.
   const navigate = useNavigate();
   const { partnerId, projectId } = useParams();
   const [searchParams] = useSearchParams();
@@ -44,6 +46,8 @@ export default function ProjectForm() {
   const [partnerName, setPartnerName] = useState("");
   const isEditing = Boolean(projectId);
 
+  // Forma compartida por alta y edición; los valores iniciales coinciden con
+  // los defaults que se usan para calcular metas cuando no hay overrides.
   const [formData, setFormData] = useState({
     name: "",
     partner_id: partnerId || "",
@@ -57,7 +61,7 @@ export default function ProjectForm() {
     custom_campaign_requirements: [],
   });
 
-  // EFECTO 1: SI ESTAMOS EDITANDO, CARGAR DATOS DEL PROYECTO
+  // Al editar, carga la fila y resuelve los valores efectivos para seasonParam.
   useEffect(() => {
     if (isEditing) {
       setFetching(true);
@@ -93,7 +97,7 @@ export default function ProjectForm() {
     }
   }, [projectId, seasonParam]);
 
-  // EFECTO 2: SI ES NUEVO, CARGAR NOMBRE DEL SOCIO
+  // En alta, recupera el nombre del socio para dar contexto al formulario.
   useEffect(() => {
     if (!isEditing && partnerId) {
       const getPartner = async () => {
@@ -120,7 +124,8 @@ export default function ProjectForm() {
     console.log("seasonParam:", seasonParam);
 
     try {
-      // Campos base: siempre se guardan (existen en la tabla original)
+      // La fila principal siempre recibe los datos comunes; los valores numéricos
+      // se convierten aquí desde el texto de los inputs.
       const basePayload = {
         name: formData.name,
         partner_id: formData.partner_id,
@@ -155,7 +160,8 @@ export default function ProjectForm() {
           throw new Error(`No se encontró el proyecto con ID ${projectId}. Puede ser un problema de permisos (RLS) o ID incorrecto.`);
         }
 
-        // Si tenemos seasonParam, guardamos/actualizamos en project_season_configs
+        // Si la edición partió de una temporada, persiste también su override.
+        // La clave compuesta permite crear o actualizar la fila sin duplicarla.
         if (seasonParam) {
           const configPayload = {
             project_id: projectId,
@@ -188,7 +194,8 @@ export default function ProjectForm() {
         console.log("Resultado insert:", { data, error });
         if (error) throw error;
 
-        // Si tenemos seasonParam, insertamos en project_season_configs
+        // En una alta, la fila de override solo puede guardarse después de obtener
+        // el ID que Supabase asignó al nuevo proyecto.
         if (seasonParam && data && data.length > 0) {
           const newProjId = data[0].id;
           const configPayload = {
@@ -226,7 +233,7 @@ export default function ProjectForm() {
     }
   };
 
-  // --- Helpers para la sección de override ---
+  // Actualizaciones inmutables de las reglas personalizadas de video y campañas.
   const toggleVideoMonth = (month) => {
     const current = formData.custom_video_months || [];
     const updated = current.includes(month)
@@ -281,7 +288,7 @@ export default function ProjectForm() {
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-8">
-        {/* DATOS GENERALES */}
+        {/* Identidad del paisaje y vínculo al socio seleccionado. */}
         <div className="bg-white p-6 md:p-8 rounded-[32px] border border-gray-100 shadow-sm space-y-6">
           <div className="flex items-center gap-3">
             <div className="p-2 bg-brand/10 rounded-xl text-brand">
@@ -323,7 +330,7 @@ export default function ProjectForm() {
           </div>
         </div>
 
-        {/* REGLAS DE AUDITORÍA */}
+        {/* Metas y calendario base usados por los cálculos de seguimiento. */}
         <div className="bg-white p-6 md:p-8 rounded-[32px] border border-gray-100 shadow-sm space-y-6">
           <div className="flex items-center gap-3">
             <div className="p-2 bg-brand/10 rounded-xl text-brand">
@@ -407,7 +414,7 @@ export default function ProjectForm() {
           </div>
         </div>
 
-        {/* MODIFICACIÓN MANUAL DE PRODUCTOS (OVERRIDE) */}
+        {/* Overrides opcionales que sustituyen las reglas globales para este proyecto. */}
         <div className="bg-white p-6 md:p-8 rounded-[32px] border border-gray-100 shadow-sm space-y-6">
           <div className="flex justify-between items-center">
             <div className="flex items-center gap-3">

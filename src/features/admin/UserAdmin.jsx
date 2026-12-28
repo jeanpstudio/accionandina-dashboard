@@ -2,7 +2,7 @@
  * COMPONENTE: UserAdmin
  * --------------------
  * Este es el centro de seguridad y administración de usuarios del ecosistema.
- * Permite configurar permisos granulares mes a mes para cada módulo del dashboard.
+ * Permite configurar permisos granulares por módulo del dashboard.
  * 
  * LÓGICA DE PERMISOS:
  * Cada módulo (Supervisión, Campañas, Prensa, etc.) tiene dos banderas:
@@ -37,21 +37,6 @@ import {
   Loader2,
 } from "lucide-react";
 
-/**
- * COMPONENTE: UserAdmin
- * --------------------
- * Este es el centro de seguridad y administración de usuarios del ecosistema.
- * Permite configurar permisos granulares mes a mes para cada módulo del dashboard.
- * 
- * LÓGICA DE PERMISOS:
- * Cada módulo (Supervisión, Campañas, Prensa, etc.) tiene dos banderas:
- * 1. PERM (perm_): Permite ver el contenido del módulo.
- * 2. EDIT (edit_): Permite realizar cambios, borrar o crear contenido.
- * 
- * SISTEMA DE ASIGNACIÓN:
- * - SOCIO (partner_id): Vincula al usuario con una organización específica.
- * - PROYECTOS (user_project_access): Determina qué paisajes específicos puede ver el usuario.
- * */
 export default function UserAdmin() {
   const [loading, setLoading] = useState(true);
   const [users, setUsers] = useState([]); // Perfiles cargados de la tabla 'profiles'
@@ -195,6 +180,7 @@ export default function UserAdmin() {
     );
   };
 
+  // Mantiene la relación usuario-proyecto en la tabla puente y actualiza la matriz local.
   const toggleProjectAccess = async (userId, projectId, hasAccess) => {
     const currentAccess = accessMap[userId] || [];
     let newAccessList = hasAccess
@@ -212,13 +198,12 @@ export default function UserAdmin() {
         .insert([{ user_id: userId, project_id: projectId }]);
   };
 
-  // --- CREAR USUARIO (Con Auto-Confirmación) ---
+  // --- CREAR USUARIO ---
   const handleCreateUser = async (e) => {
     e.preventDefault();
     setCreating(true);
 
-    // TRUCO: options: { email_confirm: false } depende de la config de Supabase,
-    // pero intentamos setear data adicional.
+    // Guarda el correo como nombre inicial; la confirmación depende de la configuración de Supabase.
     const { data, error } = await supabase.auth.signUp({
       email: newUserEmail,
       password: newUserPass,
@@ -251,6 +236,7 @@ export default function UserAdmin() {
     setCreating(false);
   };
 
+  // El buscador filtra perfiles por correo sin cambiar la lista cargada desde Supabase.
   const filteredUsers = users.filter((u) =>
     u.email?.toLowerCase().includes(searchTerm.toLowerCase()),
   );

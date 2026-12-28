@@ -49,6 +49,7 @@ import SocialModule from "../../components/modules/SocialModule";
 import ArticleModule from "../../components/modules/ArticleModule";
 
 // --- CONFIGURACIÓN ---
+// Estados de revisión disponibles; cada ID se persiste en status_flags de la historia.
 const STORY_FLAGS = [
   {
     id: "REVISED",
@@ -87,6 +88,7 @@ const MONTHS_LIST = [
   "Diciembre",
 ];
 
+// Adapta enlaces compartidos de Drive a una URL que pueda mostrarse dentro de un iframe.
 const getEmbedUrl = (url) => {
   if (!url) return null;
   if (url.includes("drive.google.com") && url.includes("/view"))
@@ -95,6 +97,7 @@ const getEmbedUrl = (url) => {
 };
 
 export default function PartnerStories() {
+  // Datos cargados y permisos que determinan qué acciones de edición se muestran.
   const [loading, setLoading] = useState(true);
   const [stories, setStories] = useState([]);
   const [partners, setPartners] = useState([]);
@@ -102,12 +105,15 @@ export default function PartnerStories() {
   const [isReadOnly, setIsReadOnly] = useState(true);
   const [editingId, setEditingId] = useState(null);
 
+  // Filtros de temporada, pestaña Plan/Banco y mes activo de la lista.
   const [selectedSeason, setSelectedSeason] = useState("2025-2026");
   const [activeTab, setActiveTab] = useState("PLAN");
   const [selectedMonthTab, setSelectedMonthTab] = useState("Todos");
 
+  // Conserva una pestaña de herramienta independiente para cada tarjeta de historia.
   const [storySubTabs, setStorySubTabs] = useState({});
 
+  // Borrador del formulario superior; los módulos de contenido viven en los campos JSONB.
   const [formData, setFormData] = useState({
     partner_id: "",
     month: "",
@@ -121,9 +127,11 @@ export default function PartnerStories() {
   const [newTaskText, setNewTaskText] = useState("");
 
   useEffect(() => {
+    // Cambiar temporada recarga historias, socios y tareas generales del periodo.
     fetchData();
   }, [selectedSeason]);
 
+  // Obtiene el perfil/permisos y normaliza estructuras antiguas antes de mostrar los registros.
   async function fetchData() {
     setLoading(true);
     try {
@@ -308,6 +316,7 @@ export default function PartnerStories() {
         .eq("id", id);
   };
 
+  // Agrega una tarea común al plan de temporada, no asociada a una historia individual.
   const addGeneralTask = async () => {
     if (!newTaskText.trim() || isReadOnly) return;
     const { data } = await supabase
@@ -319,6 +328,7 @@ export default function PartnerStories() {
       setNewTaskText("");
     }
   };
+  // Alterna la marca de completado localmente y la guarda en la tabla de tareas generales.
   const toggleGeneralTask = async (task) => {
     if (isReadOnly) return;
     setGeneralTasks(
@@ -331,12 +341,14 @@ export default function PartnerStories() {
       .update({ is_completed: !task.is_completed })
       .eq("id", task.id);
   };
+  // Quita la tarea general de la lista y de Supabase.
   const deleteGeneralTask = async (id) => {
     if (isReadOnly) return;
     setGeneralTasks(generalTasks.filter((t) => t.id !== id));
     await supabase.from("general_plan_tasks").delete().eq("id", id);
   };
 
+  // Valida los campos mínimos y crea o actualiza la historia según editingId.
   const handleSubmit = async () => {
     if (isReadOnly) return;
     if (!formData.partner_id || !formData.title || !formData.month)
@@ -369,12 +381,14 @@ export default function PartnerStories() {
     });
     fetchData();
   };
+  // Borra la historia seleccionada y vuelve a cargar la temporada.
   const handleDelete = async (id) => {
     if (confirm("¿Borrar?")) {
       await supabase.from("partner_stories").delete().eq("id", id);
       fetchData();
     }
   };
+  // Copia el registro elegido al formulario de edición y desplaza la vista hacia él.
   const handleEdit = (story) => {
     setEditingId(story.id);
     setFormData({
@@ -390,6 +404,7 @@ export default function PartnerStories() {
     window.scrollTo(0, 0);
   };
 
+  // Copia a Google Docs las historias visibles y, en Plan, incluye tareas y módulos redactados.
   const exportToDoc = async () => {
     const exportStories = displayedStories;
     if (exportStories.length === 0)
@@ -438,6 +453,7 @@ export default function PartnerStories() {
       </div>
     );
 
+  // El Plan incluye solo historias seleccionadas; el Banco conserva todas las de la temporada.
   let filteredStories =
     activeTab === "PLAN" ? stories.filter((s) => s.in_work_plan) : stories;
   if (selectedMonthTab !== "Todos")
@@ -446,7 +462,7 @@ export default function PartnerStories() {
     );
   const displayedStories = filteredStories;
 
-  // Lógica para el botón "Todas": Total basado en el Tab activo (Plan o Banco)
+  // El contador de "Todas" refleja el conjunto activo, sin aplicar el filtro mensual.
   const totalCountForActiveTab = activeTab === "PLAN" 
     ? stories.filter(s => s.in_work_plan).length 
     : stories.length;
@@ -487,7 +503,7 @@ export default function PartnerStories() {
         </div>
       </div>
 
-      {/* TAREAS GENERALES */}
+      {/* Checklist común del plan de temporada, visible solo en la pestaña Plan. */}
       {activeTab === "PLAN" && (
         <div className="bg-white p-6 rounded-[32px] border border-gray-100 shadow-sm mb-8 animate-in fade-in slide-in-from-top-4">
           <h3 className="font-black text-sm uppercase tracking-widest flex items-center gap-2 mb-4 text-gray-900">
@@ -542,7 +558,7 @@ export default function PartnerStories() {
         </div>
       )}
 
-      {/* MESES */}
+      {/* Filtro por mes con conteos relativos a la pestaña Plan/Banco seleccionada. */}
       <div className="flex overflow-x-auto pb-4 mb-6 gap-2 custom-scrollbar">
         <button
           onClick={() => setSelectedMonthTab("Todos")}
@@ -568,7 +584,7 @@ export default function PartnerStories() {
         })}
       </div>
 
-      {/* FORMULARIO */}
+      {/* Alta/edición de la historia de origen; las herramientas se completan después en su tarjeta. */}
       {!isReadOnly && (activeTab === "BANK" || editingId) && (
         <div
           className={`bg-white p-6 rounded-[32px] border shadow-sm mb-10 ${editingId ? "border-brand ring-4 ring-brand/5" : "border-gray-100"}`}
@@ -665,7 +681,7 @@ export default function PartnerStories() {
         </div>
       )}
 
-      {/* --- LISTA DE HISTORIAS --- */}
+      {/* Tarjetas filtradas por pestaña y mes, con curaduría y herramientas de contenido. */}
       <div className="grid grid-cols-1 gap-8">
         {displayedStories.map((story) => (
           <div
@@ -747,7 +763,7 @@ export default function PartnerStories() {
 
             {activeTab === "PLAN" ? (
               <div className="flex flex-col gap-6">
-                {/* 1. CHECKLIST */}
+                {/* Banderas para seguir revisión, fotos, redacción y aprobación. */}
                 <div className="flex flex-wrap gap-2">
                   {STORY_FLAGS.map((flag) => {
                     const isActive = story.status_flags?.includes(flag.id);
@@ -768,7 +784,7 @@ export default function PartnerStories() {
                   })}
                 </div>
 
-                {/* 2. HISTORIA ORIGINAL (¡ESTO FALTABA!) */}
+                {/* Texto fuente que sirve como referencia al redactar los productos derivados. */}
                 <div className="bg-white p-5 rounded-2xl border-l-4 border-gray-200 shadow-sm">
                   <h4 className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-3 flex items-center gap-2">
                     <FileText size={12} /> Historia Original (Referencia)
@@ -779,7 +795,7 @@ export default function PartnerStories() {
                   />
                 </div>
 
-                {/* 3. MÓDULOS (Video, Redes, etc) */}
+                {/* Pestañas de herramientas: cada borrador se guarda en su campo JSONB propio. */}
                 <div className="bg-gray-50 rounded-3xl p-6 border border-gray-100">
                   <div className="flex gap-4 mb-6 border-b border-gray-200 pb-2">
                     {[
@@ -829,7 +845,6 @@ export default function PartnerStories() {
                       onUpdate={(d) =>
                         handleUpdateModule(story.id, "article_data", d)
                       }
-                      // AGREGAR ESTE PROP:
                       storyTitle={story.title}
                     />
                   )}
@@ -842,7 +857,7 @@ export default function PartnerStories() {
                 </div>
 
                 <div className="flex flex-col md:flex-row gap-4">
-                  {/* Comentarios Editoriales */}
+                  {/* Notas editoriales guardadas al salir del campo para evitar escribir en cada tecla. */}
                   <div className="flex-1 flex flex-col gap-2">
                     <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest flex items-center gap-1">
                       <Edit size={12} /> Sugerencias / Comentarios:
@@ -857,7 +872,7 @@ export default function PartnerStories() {
                     />
                   </div>
 
-                  {/* Uso Final */}
+                  {/* Registro de dónde/cuándo se publicó o utilizó finalmente la historia. */}
                   <div className="flex flex-col gap-2 md:w-1/3">
                     <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest flex items-center gap-1">
                       <CheckCircle2 size={12} /> Uso Final:
@@ -881,7 +896,7 @@ export default function PartnerStories() {
                   dangerouslySetInnerHTML={{ __html: story.content || "" }}
                 />
                 
-                {/* Visualización de comentario en el Banco si existe */}
+                {/* Muestra en el Banco las notas editoriales guardadas desde el Plan. */}
                 {story.comments && (
                   <div className="mt-2 bg-gray-50 p-4 rounded-2xl border border-gray-100">
                     <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1 flex items-center gap-2">

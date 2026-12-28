@@ -26,16 +26,16 @@ import {
 } from "lucide-react";
 import RichEditor from "../RichEditor";
 
-// AHORA RECIBIMOS 'storyTitle' COMO PROP
+// data es el borrador controlado por el componente padre; storyTitle sirve de título alternativo.
 export default function ArticleModule({ data, onUpdate, storyTitle }) {
-  // data espera: { title: "", body: "", cover_url: "" }
-
+  // Estados de presentación y operaciones asíncronas; no contienen el artículo en sí.
   const [isPreview, setIsPreview] = useState(false);
   const [isCopied, setIsCopied] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [isSending, setIsSending] = useState(false); // Estado para envío a Prensa
   const fileInputRef = useRef(null);
 
+  // Fecha local que aparece en la vista previa y el HTML que se copia.
   const today = new Date().toLocaleDateString("es-ES", {
     year: "numeric",
     month: "long",
@@ -43,6 +43,7 @@ export default function ArticleModule({ data, onUpdate, storyTitle }) {
   });
 
   // --- SUBIR PORTADA ---
+  // Guarda la imagen en Storage y actualiza el campo cover_url del borrador padre.
   const handleCoverUpload = async (e) => {
     const file = e.target.files[0];
     if (!file) return;
@@ -65,6 +66,7 @@ export default function ArticleModule({ data, onUpdate, storyTitle }) {
   };
 
   // --- NUEVA FUNCIÓN: ENVIAR A SALA DE PRENSA ---
+  // Crea una nueva nota no publicada a partir del contenido actual del artículo.
   const sendToPressRoom = async () => {
     if (!data.title && !data.body)
       return alert("Escribe un título o contenido antes de enviar.");
@@ -101,6 +103,7 @@ export default function ArticleModule({ data, onUpdate, storyTitle }) {
   };
 
   // --- GENERAR HTML LIMPIO ---
+  // Construye una versión autónoma del artículo y la copia al portapapeles.
   const handleCopyHtml = async () => {
     const finalHtml = `
 <div style="font-family: Georgia, serif; max-width: 800px; margin: auto; color: #374151; line-height: 1.8;">
@@ -126,7 +129,7 @@ export default function ArticleModule({ data, onUpdate, storyTitle }) {
 
   return (
     <div className="animate-in fade-in space-y-4">
-      {/* CABECERA CON BOTÓN DE ENVÍO A PRENSA */}
+      {/* Permite derivar el artículo a prensa como borrador sin publicarlo. */}
       <div className="bg-emerald-50/50 p-4 rounded-2xl border border-emerald-100 flex justify-between items-center mb-2">
         <div>
           <h4 className="text-xs font-black text-emerald-800 uppercase tracking-widest flex items-center gap-2">
@@ -150,7 +153,7 @@ export default function ArticleModule({ data, onUpdate, storyTitle }) {
         </button>
       </div>
 
-      {/* HEADER DEL EDITOR */}
+      {/* Alterna entre el editor y la vista de lectura; el botón HTML solo aparece en preview. */}
       <div className="flex justify-between items-center border-b border-gray-100 pb-2">
         <h4 className="text-[10px] font-black text-gray-400 uppercase tracking-widest flex items-center gap-2">
           <Layout size={14} /> {isPreview ? "Vista Previa Final" : "Editor"}
@@ -190,7 +193,7 @@ export default function ArticleModule({ data, onUpdate, storyTitle }) {
       </div>
 
       {isPreview ? (
-        /* MODO VISTA PREVIA */
+        /* La vista final combina portada, metadatos y HTML del artículo. */
         <div className="bg-white border border-gray-200 rounded-xl overflow-hidden shadow-sm max-w-3xl mx-auto transition-all">
           <div className="w-full h-64 bg-gray-100 flex items-center justify-center overflow-hidden relative border-b border-gray-100">
             {data.cover_url ? (
@@ -240,7 +243,7 @@ export default function ArticleModule({ data, onUpdate, storyTitle }) {
           </div>
         </div>
       ) : (
-        /* MODO EDICIÓN */
+        /* El título, portada y contenido actualizan el borrador mediante onUpdate. */
         <div className="space-y-6 animate-in slide-in-from-left-2">
           <div>
             <label className="text-[10px] font-bold text-gray-400 uppercase mb-2 block">
